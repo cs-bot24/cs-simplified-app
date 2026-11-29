@@ -202,6 +202,14 @@ class FcmService {
 
   // ── Token registration ─────────────────────────────────────────────────────
 
+  /// Tell the server which account this phone belongs to. Called right after a
+  /// login/sign-up (the launch-time registration is skipped when nobody is
+  /// signed in yet, and an account switch would otherwise keep the old owner).
+  static Future<void> registerCurrentToken() async {
+    if (kIsWeb || _isWindowsDesktop) return;
+    await _registerToken();
+  }
+
   static Future<void> _registerToken() async {
     try {
       final token = await _messaging.getToken().timeout(
