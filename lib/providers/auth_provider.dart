@@ -1,6 +1,8 @@
+import 'dart:async' show unawaited;
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import '../core/api_client.dart';
+import '../core/fcm_service.dart';
 import '../core/storage.dart';
 import '../models/user_model.dart';
 
@@ -78,5 +80,7 @@ class AuthProvider extends ChangeNotifier {
     await AppStorage.saveToken(data['access_token']);
     await AppStorage.saveUser(jsonEncode(data['user']));
     _user = UserModel.fromJson(data['user']);
+    // Link this phone's push token to the account that just signed in.
+    unawaited(FcmService.registerCurrentToken());
   }
 }
