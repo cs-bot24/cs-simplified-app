@@ -118,6 +118,7 @@ class GroupMessage {
   final String body;
   final int? materialId;
   final String? materialTitle;
+  final String? imageUrl;
   final DateTime? createdAt;
   final bool deleted;
   final bool isMine;
@@ -129,12 +130,15 @@ class GroupMessage {
     required this.body,
     this.materialId,
     this.materialTitle,
+    this.imageUrl,
     this.createdAt,
     required this.deleted,
     required this.isMine,
   });
 
   bool get isMaterial => kind == 'material' && materialId != null;
+  bool get isImage =>
+      kind == 'image' && imageUrl != null && imageUrl!.isNotEmpty;
 
   factory GroupMessage.fromJson(Map<String, dynamic> j) => GroupMessage(
         id: _asInt(j['id']),
@@ -144,6 +148,7 @@ class GroupMessage {
         materialId:
             j['material_id'] is num ? (j['material_id'] as num).toInt() : null,
         materialTitle: j['material_title'] as String?,
+        imageUrl: j['image_url'] as String?,
         createdAt: j['created_at'] is String
             ? DateTime.tryParse(j['created_at'] as String)?.toLocal()
             : null,
@@ -178,6 +183,7 @@ class GroupReport {
   final int? messageId;
   final String? messageNickname;
   final String? messageBody;
+  final String? messageImageUrl;
   final bool messageDeleted;
   final String reporterName;
   final DateTime? createdAt;
@@ -192,6 +198,7 @@ class GroupReport {
     this.messageId,
     this.messageNickname,
     this.messageBody,
+    this.messageImageUrl,
     required this.messageDeleted,
     required this.reporterName,
     this.createdAt,
@@ -208,6 +215,7 @@ class GroupReport {
             j['message_id'] is num ? (j['message_id'] as num).toInt() : null,
         messageNickname: j['message_nickname'] as String?,
         messageBody: j['message_body'] as String?,
+        messageImageUrl: j['message_image_url'] as String?,
         messageDeleted: j['message_deleted'] == true,
         reporterName: (j['reporter_name'] ?? '') as String,
         createdAt: j['created_at'] is String
