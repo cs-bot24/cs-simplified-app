@@ -253,9 +253,9 @@ class _GroupChatScreenState extends State<GroupChatScreen>
     try {
       picked = await ImagePicker().pickImage(
         source: ImageSource.gallery,
-        maxWidth: 1600,
-        maxHeight: 1600,
-        imageQuality: 82,
+        maxWidth: 2560,
+        maxHeight: 2560,
+        imageQuality: 92,
       );
     } catch (_) {
       if (!mounted) return;
