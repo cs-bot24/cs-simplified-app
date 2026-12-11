@@ -1,5 +1,6 @@
 // Admin: review Study Group reports (remove a message, delete a group, resolve).
 
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
@@ -7,6 +8,7 @@ import '../../models/study_group.dart';
 import '../../services/study_groups_api.dart';
 import '../../widgets/error_view.dart';
 import '../../widgets/loading_view.dart';
+import '../groups/group_image_viewer.dart';
 
 class AdminGroupReportsScreen extends StatefulWidget {
   const AdminGroupReportsScreen({super.key});
@@ -197,7 +199,38 @@ class _AdminGroupReportsScreenState extends State<AdminGroupReportsScreen> {
                 color: Colors.red.withOpacity(0.06),
                 borderRadius: BorderRadius.circular(8),
               ),
-              child: Text('${r.messageNickname ?? ''}: ${r.messageBody ?? ''}'),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if ((r.messageImageUrl ?? '').isNotEmpty) ...[
+                    Text('${r.messageNickname ?? ''} sent a photo:'),
+                    const SizedBox(height: 6),
+                    GestureDetector(
+                      onTap: () => openGroupImage(
+                          context, r.messageImageUrl!, r.messageBody ?? ''),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(8),
+                        child: CachedNetworkImage(
+                          imageUrl: r.messageImageUrl!,
+                          height: 180,
+                          fit: BoxFit.cover,
+                          placeholder: (_, __) => const SizedBox(
+                              height: 180,
+                              child: Center(child: CircularProgressIndicator())),
+                          errorWidget: (_, __, ___) => const SizedBox(
+                              height: 80,
+                              child: Center(child: Icon(Icons.broken_image_outlined))),
+                        ),
+                      ),
+                    ),
+                    if ((r.messageBody ?? '').isNotEmpty) ...[
+                      const SizedBox(height: 6),
+                      Text(r.messageBody!),
+                    ],
+                  ] else
+                    Text('${r.messageNickname ?? ''}: ${r.messageBody ?? ''}'),
+                ],
+              ),
             ),
           if (r.note.isNotEmpty) ...[
             const SizedBox(height: 6),
