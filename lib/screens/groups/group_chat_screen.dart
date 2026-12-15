@@ -3,17 +3,22 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:image_picker/image_picker.dart';
 import '../../services/group_push_state.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
 import '../../core/api_client.dart';
 import '../../models/study_group.dart';
+import '../../services/group_image_upload.dart';
 import '../../services/study_groups_api.dart';
 import '../pdf/pdf_viewer_screen.dart';
+import 'group_image_viewer.dart';
 import 'group_info_screen.dart';
 import 'group_widgets.dart';
 import 'material_picker_sheet.dart';
+import 'photo_preview_sheet.dart';
 
 class GroupChatScreen extends StatefulWidget {
   final int groupId;
@@ -238,6 +243,59 @@ class _GroupChatScreenState extends State<GroupChatScreen>
     final picked = await pickMaterialToShare(context);
     if (picked == null || !mounted) return;
     await _send(materialId: picked.id);
+  }
+
+  static const _maxPhotoBytes = 5 * 1024 * 1024;
+
+  Future<void> _sendPhoto() async {
+    if (_sending) return;
+    final XFile? picked;
+    try {
+      picked = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 2560,
+        maxHeight: 2560,
+        imageQuality: 92,
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not open your photos.')));
+      return;
+    }
+    if (picked == null || !mounted) return;
+    final bytes = await picked.readAsBytes();
+    if (!mounted) return;
+    if (bytes.length > _maxPhotoBytes) {
+      ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('That photo is too large (max 5 MB).')));
+      return;
+    }
+    final caption = await showPhotoPreview(context, bytes);
+    if (caption == null || !mounted) return;
+    setState(() => _sending = true);
+    try {
+      final m = await GroupImageUpload.send(
+        groupId: widget.groupId,
+        bytes: bytes,
+        filename: picked.name.isEmpty ? 'photo.jpg' : picked.name,
+        caption: caption,
+      );
+      if (!mounted) return;
+      _lastActivity = DateTime.now();
+      _merge([m]);
+      _scheduleNext();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(groupErrorMessage(e))));
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  void _openImage(GroupMessage m) {
+    openGroupImage(context, m.imageUrl!, m.body);
   }
 
   Future<void> _openMaterial(GroupMessage m) async {
@@ -505,6 +563,7 @@ class _GroupChatScreenState extends State<GroupChatScreen>
               showName: !m.isMine && (older == null || older.nickname != m.nickname || showDay),
               onLongPress: () => _actions(m),
               onOpenMaterial: () => _openMaterial(m),
+              onOpenImage: () => _openImage(m),
             ),
           ],
         );
@@ -531,6 +590,11 @@ class _GroupChatScreenState extends State<GroupChatScreen>
               tooltip: 'Share a PDF',
               icon: const Icon(Icons.attach_file_rounded),
               onPressed: _sending ? null : _attach,
+            ),
+            IconButton(
+              tooltip: 'Send a photo',
+              icon: const Icon(Icons.photo_outlined),
+              onPressed: _sending ? null : _sendPhoto,
             ),
             Expanded(
               child: TextField(
@@ -600,12 +664,14 @@ class _Bubble extends StatelessWidget {
   final bool showName;
   final VoidCallback onLongPress;
   final VoidCallback onOpenMaterial;
+  final VoidCallback onOpenImage;
 
   const _Bubble({
     required this.message,
     required this.showName,
     required this.onLongPress,
     required this.onOpenMaterial,
+    required this.onOpenImage,
   });
 
   @override
@@ -623,6 +689,37 @@ class _Bubble extends StatelessWidget {
               fontStyle: FontStyle.italic,
               color: mine ? Colors.white70 : Colors.grey[600],
               fontSize: 13));
+    } else if (m.isImage) {
+      content = Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          GestureDetector(
+            onTap: onOpenImage,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(10),
+              child: CachedNetworkImage(
+                imageUrl: m.imageUrl!,
+                width: 220,
+                height: 220,
+                fit: BoxFit.cover,
+                placeholder: (_, __) => const SizedBox(
+                    width: 220,
+                    height: 220,
+                    child: Center(child: CircularProgressIndicator(strokeWidth: 2))),
+                errorWidget: (_, __, ___) => const SizedBox(
+                    width: 220,
+                    height: 120,
+                    child: Center(child: Icon(Icons.broken_image_outlined))),
+              ),
+            ),
+          ),
+          if (m.body.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text(m.body, style: TextStyle(color: fg, fontSize: 15)),
+          ],
+        ],
+      );
     } else if (m.isMaterial) {
       content = InkWell(
         onTap: onOpenMaterial,
