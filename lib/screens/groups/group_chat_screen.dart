@@ -12,6 +12,7 @@ import 'package:intl/intl.dart';
 import '../../core/api_client.dart';
 import '../../models/study_group.dart';
 import '../../services/group_image_upload.dart';
+import '../../services/group_realtime.dart';
 import '../../services/study_groups_api.dart';
 import '../pdf/pdf_viewer_screen.dart';
 import 'group_image_viewer.dart';
@@ -43,6 +44,9 @@ class _GroupChatScreenState extends State<GroupChatScreen>
   bool _reconnecting = false;
 
   Timer? _timer;
+  GroupRealtime? _rt;
+  bool _live = false;       // the live connection is up
+  bool _pollAgain = false;  // a change arrived while a refresh was running
   bool _polling = false;
   bool _closed = false;
   int _failures = 0;
@@ -63,6 +67,7 @@ class _GroupChatScreenState extends State<GroupChatScreen>
     _closed = true;
     if (GroupPushState.openGroupId == widget.groupId) GroupPushState.openGroupId = null;
     _timer?.cancel();
+    _rt?.dispose();
     WidgetsBinding.instance.removeObserver(this);
     _scroll.dispose();
     _input.dispose();
@@ -73,8 +78,10 @@ class _GroupChatScreenState extends State<GroupChatScreen>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       _lastActivity = DateTime.now();
+      _rt?.start();
       _poll();
     } else {
+      _rt?.stop();      // first: stopping reports "disconnected", which re-arms the timer
       _timer?.cancel();
     }
   }
@@ -99,6 +106,7 @@ class _GroupChatScreenState extends State<GroupChatScreen>
         _error = null;
       });
       _scheduleNext();
+      _startRealtime();
     } catch (e) {
       if (!mounted) return;
       setState(() => _error = groupErrorMessage(e));
@@ -107,7 +115,25 @@ class _GroupChatScreenState extends State<GroupChatScreen>
 
   int get _lastId => _messages.isEmpty ? 0 : _messages.last.id;
 
+  void _startRealtime() {
+    _rt ??= GroupRealtime(
+      groupId: widget.groupId,
+      // Something changed on the server: refresh now (deletions included).
+      onChanged: () {
+        if (mounted && !_closed) _poll(forceFull: true);
+      },
+      onConnection: (up) {
+        if (!mounted || _closed) return;
+        _live = up;
+        if (!_polling) _scheduleNext(); // switch between slow and normal polling
+      },
+    );
+    _rt!.start();
+  }
+
   Duration _interval() {
+    // While the live connection is up, polling is only a safety net.
+    if (_live) return const Duration(seconds: 30);
     final idle = DateTime.now().difference(_lastActivity);
     if (idle < const Duration(minutes: 1)) return const Duration(seconds: 3);
     if (idle < const Duration(minutes: 5)) return const Duration(seconds: 6);
@@ -120,13 +146,18 @@ class _GroupChatScreenState extends State<GroupChatScreen>
     _timer = Timer(_interval(), _poll);
   }
 
-  Future<void> _poll() async {
-    if (_closed || _polling || !_loaded) return;
+  Future<void> _poll({bool forceFull = false}) async {
+    if (_closed || !_loaded) return;
+    if (_polling) {
+      if (forceFull) _pollAgain = true; // run once more when this one finishes
+      return;
+    }
     _polling = true;
     try {
       _tick++;
-      // Every 10th round re-read the latest page so deletions show up too.
-      final full = _tick % 10 == 0;
+      // Every 10th round (or on a live signal) re-read the latest page so
+      // deletions show up too.
+      final full = forceFull || _tick % 10 == 0;
       final page = await StudyGroupsApi.messages(widget.groupId,
           afterId: full ? 0 : _lastId);
       if (!mounted) return;
@@ -144,7 +175,13 @@ class _GroupChatScreenState extends State<GroupChatScreen>
       if (_failures >= 3 && !_reconnecting) setState(() => _reconnecting = true);
     } finally {
       _polling = false;
-      if (mounted && !_closed) _scheduleNext();
+      if (mounted && !_closed) {
+        _scheduleNext();
+        if (_pollAgain) {
+          _pollAgain = false;
+          _poll(forceFull: true);
+        }
+      }
     }
   }
 
