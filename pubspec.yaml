@@ -1,7 +1,7 @@
 name: cs_simplified
 description: CS Simplified - Academic Learning Platform
 publish_to: 'none'
-version: 1.0.18+1
+version: 1.0.19+1
 
 environment:
   sdk: '>=3.0.0 <4.0.0'
@@ -12,6 +12,7 @@ dependencies:
   provider: ^6.1.0
   http: ^1.2.0
   http_parser: ^4.0.2
+  web_socket_channel: ^3.0.1   # Study Groups live chat signals
   shared_preferences: ^2.2.0
   flutter_secure_storage: ^9.0.0
 
@@ -87,7 +88,7 @@ msix_config:
   # certificate's Subject exactly.
   publisher: CN=CS Simplified, O=CS Simplified, C=US
   identity_name: com.cssimplified.app
-  msix_version: 1.0.18.0
+  msix_version: 1.0.19.0
   logo_path: web/icons/Icon-512.png
   capabilities: internetClient
   languages: en-us
