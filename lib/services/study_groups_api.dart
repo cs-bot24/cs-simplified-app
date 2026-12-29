@@ -125,6 +125,13 @@ class StudyGroupsApi {
     return GroupMessage.fromJson(Map<String, dynamic>.from(res as Map));
   }
 
+  static Future<void> pinMessage(int groupId, int messageId) =>
+      ApiClient.request('POST', '/groups/$groupId/pin',
+          body: {'message_id': messageId});
+
+  static Future<void> unpinMessage(int groupId) =>
+      ApiClient.request('DELETE', '/groups/$groupId/pin');
+
   static Future<void> deleteMessage(int groupId, int messageId) =>
       ApiClient.request('DELETE', '/groups/$groupId/messages/$messageId');
 
