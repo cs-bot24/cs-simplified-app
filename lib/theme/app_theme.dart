@@ -1,10 +1,46 @@
 import 'package:flutter/material.dart';
 
+import 'app_tokens.dart';
+
 class AppTheme {
   // ── Brand colors ────────────────────────────────────────────────────────────
-  static const primary     = Color(0xFF1A3C6E);
-  static const primaryLight = Color(0xFF2E6DA4);
-  static const accent      = Color(0xFFE8F0FE);
+  // Kept for existing callers; the values live in AppColors (app_tokens.dart).
+  static const primary     = AppColors.navy;
+  static const primaryLight = AppColors.navyLight;
+  static const accent      = AppColors.skyTint;
+
+  // ── Typography ──────────────────────────────────────────────────────────────
+  // Ordinary sp sizes, so Android font scaling keeps working. Weights of the
+  // roles Material widgets use internally (list tiles, buttons, dialogs) are
+  // left at the Material defaults so existing screens do not change; use
+  // copyWith(fontWeight: FontWeight.w600) for an emphasised heading.
+  //   headlineMedium 26 / headlineSmall 24 : page headings (22-26)
+  //   titleLarge 18                        : section headings (17-19)
+  //   titleMedium 16 / titleSmall 14       : card headings (14-16)
+  //   bodyLarge 16 / bodyMedium 14         : body (14-16)
+  //   bodySmall 13                         : secondary information (12-13)
+  //   labelMedium 12 / labelSmall 11       : small labels (11-12)
+  static const TextTheme textTheme = TextTheme(
+    headlineMedium: TextStyle(fontSize: 26, fontWeight: FontWeight.w700, height: 1.25),
+    headlineSmall:  TextStyle(fontSize: 24),
+    titleLarge:     TextStyle(fontSize: 18, fontWeight: FontWeight.w700, height: 1.3),
+    titleMedium:    TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
+    titleSmall:     TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+    bodyLarge:      TextStyle(fontSize: 16),
+    bodyMedium:     TextStyle(fontSize: 14),
+    bodySmall:      TextStyle(fontSize: 13),
+    labelLarge:     TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+    labelMedium:    TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
+    labelSmall:     TextStyle(fontSize: 11, fontWeight: FontWeight.w500),
+  );
+
+  // App bar title: the page heading. 22sp is what Material 3 already used;
+  // only the weight is new.
+  static const TextStyle _appBarTitle =
+      TextStyle(fontSize: 22, fontWeight: FontWeight.w600, color: Colors.white);
+
+  static final RoundedRectangleBorder _buttonShape =
+      RoundedRectangleBorder(borderRadius: AppRadius.mdAll);
 
   // ── Light theme ─────────────────────────────────────────────────────────────
   static ThemeData light() {
@@ -17,15 +53,38 @@ class AppTheme {
         primary: primary,
         secondary: primaryLight,
         surface: Colors.white,
-        background: const Color(0xFFF5F7FA),
+        background: AppColors.lightBackground,
       ),
-      scaffoldBackgroundColor: const Color(0xFFF5F7FA),
+      scaffoldBackgroundColor: AppColors.lightBackground,
       cardColor: Colors.white,
+      textTheme: textTheme,
+      extensions: const <ThemeExtension<dynamic>>[AppSemanticColors.light],
       appBarTheme: const AppBarTheme(
         backgroundColor: primary,
         foregroundColor: Colors.white,
         elevation: 0,
         centerTitle: false,
+        titleTextStyle: _appBarTitle,
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          foregroundColor: primary,
+          side: const BorderSide(color: primary),
+          shape: _buttonShape,
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          foregroundColor: primary,
+          shape: _buttonShape,
+        ),
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          backgroundColor: primary,
+          foregroundColor: Colors.white,
+          shape: _buttonShape,
+        ),
       ),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: Colors.white,
@@ -40,18 +99,18 @@ class AppTheme {
           foregroundColor: Colors.white,
           elevation: 0,
           shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12)),
+              borderRadius: AppRadius.mdAll),
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: accent,
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: AppRadius.mdAll,
           borderSide: BorderSide.none,
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: AppRadius.mdAll,
           borderSide: const BorderSide(color: primary, width: 1.5),
         ),
       ),
@@ -59,7 +118,7 @@ class AppTheme {
         color: Colors.white,
         elevation: 0,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: AppRadius.lgAll,
           side: BorderSide(color: Colors.grey.shade100),
         ),
       ),
@@ -75,53 +134,76 @@ class AppTheme {
       colorScheme: ColorScheme.fromSeed(
         seedColor: primary,
         brightness: Brightness.dark,
-        primary: const Color(0xFF5B9BD5),
-        secondary: const Color(0xFF7AB3E0),
-        surface: const Color(0xFF1E1E1E),
-        background: const Color(0xFF121212),
+        primary: AppColors.darkPrimary,
+        secondary: AppColors.darkSecondary,
+        surface: AppColors.darkSurface,
+        background: AppColors.darkBackground,
       ),
-      scaffoldBackgroundColor: const Color(0xFF121212),
-      cardColor: const Color(0xFF1E1E1E),
+      scaffoldBackgroundColor: AppColors.darkBackground,
+      cardColor: AppColors.darkSurface,
+      textTheme: textTheme,
+      extensions: const <ThemeExtension<dynamic>>[AppSemanticColors.dark],
       appBarTheme: const AppBarTheme(
-        backgroundColor: Color(0xFF1A1A2E),
+        backgroundColor: AppColors.darkAppBar,
         foregroundColor: Colors.white,
         elevation: 0,
         centerTitle: false,
+        titleTextStyle: _appBarTitle,
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          foregroundColor: AppColors.darkPrimary,
+          side: const BorderSide(color: AppColors.darkPrimary),
+          shape: _buttonShape,
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          foregroundColor: AppColors.darkPrimary,
+          shape: _buttonShape,
+        ),
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          backgroundColor: AppColors.darkPrimary,
+          foregroundColor: Colors.white,
+          shape: _buttonShape,
+        ),
       ),
       navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: const Color(0xFF1E1E1E),
-        indicatorColor: const Color(0xFF2A3A5C),
+        backgroundColor: AppColors.darkSurface,
+        indicatorColor: AppColors.darkSelected,
         labelTextStyle: MaterialStateProperty.all(
           const TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
         ),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
-          backgroundColor: const Color(0xFF5B9BD5),
+          backgroundColor: AppColors.darkPrimary,
           foregroundColor: Colors.white,
           elevation: 0,
           shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12)),
+              borderRadius: AppRadius.mdAll),
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: const Color(0xFF2A2A2A),
+        fillColor: AppColors.darkSurfaceHigh,
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: AppRadius.mdAll,
           borderSide: BorderSide.none,
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: Color(0xFF5B9BD5), width: 1.5),
+          borderRadius: AppRadius.mdAll,
+          borderSide: const BorderSide(color: AppColors.darkPrimary, width: 1.5),
         ),
       ),
       cardTheme: CardThemeData(
-        color: const Color(0xFF1E1E1E),
+        color: AppColors.darkSurface,
         elevation: 0,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: const BorderSide(color: Color(0xFF2A2A2A)),
+          borderRadius: AppRadius.lgAll,
+          side: const BorderSide(color: AppColors.darkSurfaceHigh),
         ),
       ),
       fontFamily: 'Roboto',
