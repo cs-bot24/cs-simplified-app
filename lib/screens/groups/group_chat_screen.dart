@@ -35,6 +35,7 @@ class _GroupChatScreenState extends State<GroupChatScreen>
   final _scroll = ScrollController();
 
   StudyGroup? _group;
+  GroupMessage? _pinned; // the admin's pinned message, if any
   List<GroupMessage> _messages = []; // oldest first
   bool _hasOlder = false;
   bool _loadingOlder = false;
@@ -100,6 +101,7 @@ class _GroupChatScreenState extends State<GroupChatScreen>
       if (!mounted) return;
       setState(() {
         _group = g;
+        _pinned = g.pinned;
         _messages = page.messages;
         _hasOlder = page.hasOlder;
         _loaded = true;
@@ -164,6 +166,7 @@ class _GroupChatScreenState extends State<GroupChatScreen>
       _failures = 0;
       if (_reconnecting) setState(() => _reconnecting = false);
       _merge(page.messages, replaceExisting: full);
+      if (full) await _refreshPinned();
     } catch (e) {
       if (!mounted) return;
       if (e is ApiException && e.statusCode == 403) {
@@ -182,6 +185,101 @@ class _GroupChatScreenState extends State<GroupChatScreen>
           _poll(forceFull: true);
         }
       }
+    }
+  }
+
+  /// Re-read the pinned message (a pin/unpin or a deletion may have changed it).
+  /// A failure here must never disturb the chat, so errors are ignored.
+  Future<void> _refreshPinned() async {
+    try {
+      final g = await StudyGroupsApi.detail(widget.groupId);
+      if (!mounted || !g.isActive) return;
+      setState(() => _pinned = g.pinned);
+    } catch (_) {}
+  }
+
+  Future<void> _showPinned() async {
+    final p = _pinned;
+    if (p == null) return;
+    if (p.isImage) {
+      _openImage(p);
+      return;
+    }
+    if (p.isMaterial) {
+      await _openMaterial(p);
+      return;
+    }
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Pinned by admin · ${p.nickname}'),
+        content: SingleChildScrollView(child: Text(p.body)),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close'))
+        ],
+      ),
+    );
+  }
+
+  Widget _pinBar() {
+    final p = _pinned;
+    if (p == null) return const SizedBox.shrink();
+    final text = p.isImage
+        ? (p.body.isEmpty ? 'Photo' : 'Photo · ${p.body}')
+        : p.isMaterial
+            ? 'PDF · ${p.materialTitle ?? ''}'
+            : p.body;
+    return Material(
+      color: Theme.of(context).cardColor,
+      elevation: 1,
+      child: InkWell(
+        onTap: _showPinned,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          child: Row(
+            children: [
+              const Icon(Icons.push_pin_rounded, size: 18, color: Color(0xFF1A3C6E)),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Pinned · ${p.nickname}',
+                        style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFF1A3C6E))),
+                    Text(text,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 13)),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _pin(GroupMessage m) async {
+    try {
+      await StudyGroupsApi.pinMessage(widget.groupId, m.id);
+      if (!mounted) return;
+      setState(() => _pinned = m);
+    } catch (e) {
+      _snack(groupErrorMessage(e));
+    }
+  }
+
+  Future<void> _unpin() async {
+    try {
+      await StudyGroupsApi.unpinMessage(widget.groupId);
+      if (!mounted) return;
+      setState(() => _pinned = null);
+    } catch (e) {
+      _snack(groupErrorMessage(e));
     }
   }
 
@@ -379,6 +477,18 @@ class _GroupChatScreenState extends State<GroupChatScreen>
                 title: const Text('Copy text'),
                 onTap: () => Navigator.pop(ctx, 'copy'),
               ),
+            if (isAdmin && _pinned?.id != m.id)
+              ListTile(
+                leading: const Icon(Icons.push_pin_outlined),
+                title: const Text('Pin'),
+                onTap: () => Navigator.pop(ctx, 'pin'),
+              ),
+            if (isAdmin && _pinned?.id == m.id)
+              ListTile(
+                leading: const Icon(Icons.push_pin_rounded),
+                title: const Text('Unpin'),
+                onTap: () => Navigator.pop(ctx, 'unpin'),
+              ),
             if (!m.isMine)
               ListTile(
                 leading: const Icon(Icons.flag_outlined),
@@ -400,11 +510,18 @@ class _GroupChatScreenState extends State<GroupChatScreen>
       case 'copy':
         await Clipboard.setData(ClipboardData(text: m.body));
         break;
+      case 'pin':
+        await _pin(m);
+        break;
+      case 'unpin':
+        await _unpin();
+        break;
       case 'delete':
         try {
           await StudyGroupsApi.deleteMessage(widget.groupId, m.id);
           if (!mounted) return;
           setState(() {
+            if (_pinned?.id == m.id) _pinned = null;
             _messages = [
               for (final x in _messages)
                 if (x.id == m.id)
@@ -532,6 +649,7 @@ class _GroupChatScreenState extends State<GroupChatScreen>
                   textAlign: TextAlign.center,
                   style: TextStyle(color: Colors.white, fontSize: 12)),
             ),
+          if (_loaded) _pinBar(),
           Expanded(child: _messagesView()),
           if (_loaded) _composer(),
         ],
