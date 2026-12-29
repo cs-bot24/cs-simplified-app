@@ -30,6 +30,9 @@ class StudyGroup {
   final String? lastMessageText;
   final DateTime? lastMessageAt;
 
+  /// The message pinned by the admin (detail payload, active members only).
+  final GroupMessage? pinned;
+
   const StudyGroup({
     required this.id,
     required this.name,
@@ -50,6 +53,7 @@ class StudyGroup {
     this.lastMessageNickname,
     this.lastMessageText,
     this.lastMessageAt,
+    this.pinned,
   });
 
   bool get isPrivate => privacy == 'private';
@@ -82,6 +86,9 @@ class StudyGroup {
       lastMessageText: j['last_message_text'] as String?,
       lastMessageAt: j['last_message_at'] is String
           ? DateTime.tryParse(j['last_message_at'] as String)?.toLocal()
+          : null,
+      pinned: j['pinned'] is Map
+          ? GroupMessage.fromJson(Map<String, dynamic>.from(j['pinned'] as Map))
           : null,
     );
   }
