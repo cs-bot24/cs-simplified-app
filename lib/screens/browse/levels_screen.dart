@@ -23,38 +23,56 @@ class _LevelsScreenState extends State<LevelsScreen> {
         context.read<AcademicProvider>().fetchSemesters(widget.level.id));
   }
 
+  Future<void> _showActions() async {
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.school_rounded),
+              title: const Text('AI Lecturer'),
+              subtitle: const Text('Get a lesson on any topic'),
+              onTap: () => Navigator.pop(ctx, 'lecturer'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.add_comment_outlined),
+              title: const Text('Request Material'),
+              subtitle: const Text('Ask for a past question or note'),
+              onTap: () => Navigator.pop(ctx, 'request'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (choice == null || !mounted) return;
+    if (choice == 'lecturer') {
+      requireInternet(context,
+          featureName: 'AI Lecturer',
+          onProceed: () => Navigator.push(context, MaterialPageRoute(
+              builder: (_) => const AiLecturerScreen())));
+    } else {
+      requireInternet(context,
+          featureName: 'Request Material',
+          onProceed: () => Navigator.push(context, MaterialPageRoute(
+              builder: (_) => const RequestMaterialScreen())));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final a = context.watch<AcademicProvider>();
     return Scaffold(
-      floatingActionButton: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          FloatingActionButton.extended(
-            heroTag: 'ai_lecturer_fab',
-            onPressed: () => requireInternet(context,
-                featureName: 'AI Lecturer',
-                onProceed: () => Navigator.push(context, MaterialPageRoute(
-                    builder: (_) => const AiLecturerScreen()))),
-            icon: const Icon(Icons.school_rounded),
-            label: const Text('AI Lecturer'),
-            backgroundColor: Theme.of(context).colorScheme.secondary,
-            foregroundColor: Colors.white,
-          ),
-          const SizedBox(height: 12),
-          FloatingActionButton.extended(
-            heroTag: 'request_material_fab',
-            onPressed: () => requireInternet(context,
-                featureName: 'Request Material',
-                onProceed: () => Navigator.push(context, MaterialPageRoute(
-                    builder: (_) => const RequestMaterialScreen()))),
-            icon: const Icon(Icons.add_comment_outlined),
-            label: const Text('Request Material'),
-            backgroundColor: Theme.of(context).colorScheme.primary,
-            foregroundColor: Colors.white,
-          ),
-        ],
+      // One compact button; the two actions live in a small menu.
+      floatingActionButton: FloatingActionButton(
+        heroTag: 'levels_actions_fab',
+        tooltip: 'AI Lecturer and Request Material',
+        onPressed: _showActions,
+        backgroundColor: Theme.of(context).colorScheme.primary,
+        foregroundColor: Colors.white,
+        child: const Icon(Icons.add_rounded),
       ),
       appBar: AppBar(title: Text('${widget.level.emoji} ${widget.level.levelName}')),
       body: a.loading ? const LoadingView()
@@ -63,7 +81,7 @@ class _LevelsScreenState extends State<LevelsScreen> {
           : a.semesters.isEmpty
               ? const Center(child: Text('No semesters available yet.'))
               : ListView.separated(
-                  padding: const EdgeInsets.all(20),
+                  padding: const EdgeInsets.fromLTRB(20, 20, 20, 88), // room for the button
                   itemCount: a.semesters.length,
                   separatorBuilder: (_, __) => const SizedBox(height: 10),
                   itemBuilder: (ctx, i) {
