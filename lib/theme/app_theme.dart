@@ -89,9 +89,22 @@ class AppTheme {
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: Colors.white,
         indicatorColor: accent,
-        labelTextStyle: MaterialStateProperty.all(
-          const TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
-        ),
+        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+        iconTheme: MaterialStateProperty.resolveWith((states) => IconThemeData(
+              size: AppSizes.iconLg,
+              color: states.contains(MaterialState.selected)
+                  ? primary
+                  : Colors.black54,
+            )),
+        labelTextStyle: MaterialStateProperty.resolveWith((states) => TextStyle(
+              fontSize: 12,
+              fontWeight: states.contains(MaterialState.selected)
+                  ? FontWeight.w700
+                  : FontWeight.w500,
+              color: states.contains(MaterialState.selected)
+                  ? primary
+                  : Colors.black54,
+            )),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
@@ -173,9 +186,22 @@ class AppTheme {
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: AppColors.darkSurface,
         indicatorColor: AppColors.darkSelected,
-        labelTextStyle: MaterialStateProperty.all(
-          const TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
-        ),
+        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+        iconTheme: MaterialStateProperty.resolveWith((states) => IconThemeData(
+              size: AppSizes.iconLg,
+              color: states.contains(MaterialState.selected)
+                  ? AppColors.darkSecondary
+                  : Colors.white60,
+            )),
+        labelTextStyle: MaterialStateProperty.resolveWith((states) => TextStyle(
+              fontSize: 12,
+              fontWeight: states.contains(MaterialState.selected)
+                  ? FontWeight.w700
+                  : FontWeight.w500,
+              color: states.contains(MaterialState.selected)
+                  ? AppColors.darkSecondary
+                  : Colors.white60,
+            )),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
