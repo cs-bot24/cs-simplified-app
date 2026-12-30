@@ -8,6 +8,9 @@ import 'semesters_screen.dart';
 import '../request/request_material_screen.dart';
 import '../lecturer/ai_lecturer_screen.dart';
 import '../../widgets/requires_internet_view.dart';
+import '../../widgets/app_card.dart';
+import '../../widgets/app_empty_state.dart';
+import '../../theme/app_tokens.dart';
 
 class LevelsScreen extends StatefulWidget {
   final LevelModel level;
@@ -79,14 +82,18 @@ class _LevelsScreenState extends State<LevelsScreen> {
           : a.error != null ? ErrorView(message: a.error!,
               onRetry: () => context.read<AcademicProvider>().fetchSemesters(widget.level.id))
           : a.semesters.isEmpty
-              ? const Center(child: Text('No semesters available yet.'))
+              ? const AppEmptyState(
+                  icon: Icons.calendar_today_rounded,
+                  title: 'No semesters yet',
+                  message: 'Semesters for this level will appear here once they are added.')
               : ListView.separated(
                   padding: const EdgeInsets.fromLTRB(20, 20, 20, 88), // room for the button
                   itemCount: a.semesters.length,
                   separatorBuilder: (_, __) => const SizedBox(height: 10),
                   itemBuilder: (ctx, i) {
                     final sem = a.semesters[i];
-                    return Card(
+                    return AppCard(
+                      padding: EdgeInsets.zero,
                       child: ListTile(
                         leading: Container(
                           width: 44, height: 44,
@@ -101,7 +108,9 @@ class _LevelsScreenState extends State<LevelsScreen> {
                             style: const TextStyle(fontWeight: FontWeight.w600)),
                         trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 14),
                         onTap: () => Navigator.push(ctx, MaterialPageRoute(
-                            builder: (_) => SemestersScreen(semester: sem))),
+                            builder: (_) => SemestersScreen(
+                            semester: sem,
+                            levelName: '${widget.level.emoji} ${widget.level.levelName}'.trim()))),
                       ),
                     );
                   },

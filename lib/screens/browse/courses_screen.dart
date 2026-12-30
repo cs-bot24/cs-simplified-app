@@ -10,6 +10,9 @@ import '../../widgets/loading_view.dart';
 import '../../widgets/error_view.dart';
 import '../../widgets/file_type_badge.dart';
 import 'materials_screen.dart';
+import '../../theme/app_tokens.dart';
+import '../../widgets/app_empty_state.dart';
+import '../../widgets/breadcrumb_bar.dart';
 
 /// Centers [child] within a comfortable reading width on desktop, so a
 /// single-column materials list doesn't stretch into a very wide, sparse
@@ -29,7 +32,9 @@ Widget _desktopCentered(BuildContext context, Widget child,
 
 class CoursesScreen extends StatefulWidget {
   final CourseModel course;
-  const CoursesScreen({super.key, required this.course});
+  /// Optional: parent location (Level, Semester) for the location trail.
+  final List<String> trail;
+  const CoursesScreen({super.key, required this.course, this.trail = const []});
   @override State<CoursesScreen> createState() => _CoursesScreenState();
 }
 
@@ -95,6 +100,9 @@ class _CoursesScreenState extends State<CoursesScreen> {
         ]),
       ),
       body: _desktopCentered(context, Column(children: [
+        if (widget.trail.isNotEmpty)
+          BreadcrumbBar(items: [...widget.trail, widget.course.courseCode]),
+
         // Category chips
         if (a.categories.isNotEmpty)
           SingleChildScrollView(
@@ -127,7 +135,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
                   Icon(
                     allDownloaded ? Icons.offline_pin_rounded : Icons.cloud_outlined,
                     size: 16,
-                    color: allDownloaded ? Colors.green : Colors.grey[500],
+                    color: allDownloaded ? context.semantic.successText : Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
                   const SizedBox(width: 6),
                   Text(
@@ -135,8 +143,8 @@ class _CoursesScreenState extends State<CoursesScreen> {
                         ? 'All Materials Available Offline'
                         : '$downloadedCount / ${pdfMaterials.length} Materials Downloaded',
                     style: TextStyle(
-                      fontSize: 12,
-                      color: allDownloaded ? Colors.green : Colors.grey[600],
+                      fontSize: 13,
+                      color: allDownloaded ? context.semantic.successText : Theme.of(context).colorScheme.onSurfaceVariant,
                       fontWeight: FontWeight.w500,
                     ),
                   ),
@@ -146,7 +154,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
                 TextButton.icon(
                   onPressed: () => offline.downloadCourse(pdfMaterials),
                   icon: const Icon(Icons.download_for_offline_outlined, size: 16),
-                  label: const Text('Download Entire Course', style: TextStyle(fontSize: 12)),
+                  label: const Text('Download Entire Course', style: TextStyle(fontSize: 13)),
                 ),
             ]),
           ),
@@ -158,12 +166,22 @@ class _CoursesScreenState extends State<CoursesScreen> {
                   ? ErrorView(message: a.error!,
                       onRetry: () => a.fetchMaterials(widget.course.id, categoryId: _selectedCategoryId))
               : a.materials.isEmpty
-                  ? Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
-                      Icon(Icons.folder_open_outlined, size: 64, color: Colors.grey[300]),
-                      const SizedBox(height: 12),
-                      Text('No materials uploaded yet.',
-                          style: TextStyle(color: Colors.grey[500])),
-                    ]))
+                  ? AppEmptyState(
+                      icon: Icons.folder_open_outlined,
+                      title: _selectedCategoryId == null
+                          ? 'No materials yet'
+                          : 'Nothing in this category',
+                      message: _selectedCategoryId == null
+                          ? 'Materials for this course will appear here once they are uploaded.'
+                          : 'Try another category, or choose All.',
+                      actionLabel: _selectedCategoryId == null ? null : 'Show all',
+                      onAction: _selectedCategoryId == null
+                          ? null
+                          : () {
+                              setState(() => _selectedCategoryId = null);
+                              a.fetchMaterials(widget.course.id);
+                            },
+                    )
                   : ListView.separated(
                       padding: const EdgeInsets.all(16),
                       itemCount: a.materials.length,
@@ -192,9 +210,16 @@ class _Chip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return GestureDetector(
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: label,
+      excludeSemantics: true,
+      child: GestureDetector(
       onTap: onTap,
       child: Container(
+        constraints: const BoxConstraints(minHeight: 40),
+        alignment: Alignment.center,
         margin: const EdgeInsets.only(right: 8),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         decoration: BoxDecoration(
@@ -210,7 +235,7 @@ class _Chip extends StatelessWidget {
               color: selected ? Colors.white : null,
             )),
       ),
-    );
+    ));
   }
 }
 
@@ -297,9 +322,9 @@ class _CourseMaterialOfflineBadge extends StatelessWidget {
     final status = offline.statusOf(mat.id);
     switch (status) {
       case OfflineStatus.downloaded:
-        return const Padding(
-          padding: EdgeInsets.only(right: 8),
-          child: Icon(Icons.offline_pin_rounded, size: 18, color: Colors.green),
+        return Padding(
+          padding: const EdgeInsets.only(right: 8),
+          child: Icon(Icons.offline_pin_rounded, size: 18, color: context.semantic.success),
         );
       case OfflineStatus.downloading:
       case OfflineStatus.queued:
