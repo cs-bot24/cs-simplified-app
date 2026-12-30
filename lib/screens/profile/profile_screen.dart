@@ -1,9 +1,13 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/theme_provider.dart';
 import '../../providers/notification_provider.dart';
 import '../../providers/ai_provider.dart';
+import '../../providers/offline_provider.dart';
+import '../offline/offline_screen.dart';
+import '../offline/storage_management_screen.dart';
 import '../auth/login_screen.dart';
 import '../notifications/notifications_screen.dart';
 import '../contact/contact_screen.dart';
@@ -79,6 +83,35 @@ class ProfileScreen extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Column(children: [
+
+              // Downloads (Offline Materials moved here from the bottom bar).
+              // Hidden on web, which has no local storage for downloads.
+              if (!kIsWeb) ...[
+                _SectionHeader(title: 'Downloads'),
+                const SizedBox(height: 10),
+                Consumer<OfflineProvider>(
+                  builder: (_, off, __) => Column(children: [
+                    _MenuItem(
+                      icon: Icons.download_for_offline_outlined,
+                      title: 'Offline Materials',
+                      subtitle: off.count == 0
+                          ? 'Materials you download appear here'
+                          : '${off.count} downloaded · ${off.totalStorageUsed} used',
+                      onTap: () => Navigator.push(context,
+                          MaterialPageRoute(builder: (_) => const OfflineScreen())),
+                    ),
+                    _MenuItem(
+                      icon: Icons.storage_outlined,
+                      title: 'Storage & Downloads',
+                      subtitle: 'See space used, clear or manage downloads',
+                      onTap: () => Navigator.push(context,
+                          MaterialPageRoute(
+                              builder: (_) => const StorageManagementScreen())),
+                    ),
+                  ]),
+                ),
+                const SizedBox(height: 16),
+              ],
 
               // Theme section
               _SectionHeader(title: 'Appearance'),
