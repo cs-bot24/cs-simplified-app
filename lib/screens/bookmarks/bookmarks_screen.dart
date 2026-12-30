@@ -1,7 +1,10 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/academic_provider.dart';
+import '../../providers/offline_provider.dart';
+import '../offline/offline_screen.dart';
 import '../../widgets/loading_view.dart';
 import '../../widgets/requires_internet_view.dart';
 import '../browse/materials_screen.dart';
@@ -30,7 +33,10 @@ class _BookmarksScreenState extends State<BookmarksScreen> {
 
     return Scaffold(
       appBar: AppBar(title: const Text('Saved Materials')),
-      body: !auth.isLoggedIn
+      body: Column(children: [
+        // Shortcut to downloaded materials (not on web).
+        if (!kIsWeb) const _DownloadsShortcut(),
+        Expanded(child: !auth.isLoggedIn
           ? Center(child: Padding(
               padding: const EdgeInsets.all(32),
               child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -93,7 +99,37 @@ class _BookmarksScreenState extends State<BookmarksScreen> {
                         },
                       ),
               ),
-            ]),
+            ])),
+      ]),
+    );
+  }
+}
+
+
+/// One-tap way to the downloaded (offline) materials from the Saved screen.
+class _DownloadsShortcut extends StatelessWidget {
+  const _DownloadsShortcut();
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final off = context.watch<OfflineProvider>();
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+      child: Card(
+        margin: EdgeInsets.zero,
+        child: ListTile(
+          leading: Icon(Icons.download_for_offline_outlined, color: scheme.primary),
+          title: const Text('Downloaded materials',
+              style: TextStyle(fontWeight: FontWeight.w600)),
+          subtitle: Text(off.count == 0
+              ? 'Available without internet'
+              : '${off.count} available without internet'),
+          trailing: const Icon(Icons.chevron_right_rounded),
+          onTap: () => Navigator.push(context,
+              MaterialPageRoute(builder: (_) => const OfflineScreen())),
+        ),
+      ),
     );
   }
 }
