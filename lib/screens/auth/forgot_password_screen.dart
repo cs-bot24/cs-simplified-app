@@ -2,6 +2,9 @@
 
 import 'package:flutter/material.dart';
 import '../../core/api_client.dart';
+import '../../theme/app_tokens.dart';
+import '../../widgets/app_button.dart';
+import '../../widgets/app_text_field.dart';
 
 class ForgotPasswordScreen extends StatefulWidget {
   const ForgotPasswordScreen({super.key});
@@ -17,8 +20,6 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   bool    _sent     = false;
   String? _error;
 
-  static const _kPrimary = Color(0xFF1A3C6E);
-
   @override
   void dispose() { _emailCtrl.dispose(); super.dispose(); }
 
@@ -30,81 +31,84 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       await ApiClient.forgotPassword(_emailCtrl.text.trim());
       if (mounted) setState(() { _sent = true; _loading = false; });
     } on ApiException catch (e) {
-      setState(() { _error = e.message; _loading = false; });
+      if (mounted) setState(() { _error = e.message; _loading = false; });
     } catch (_) {
-      setState(() {
-        _error = 'Could not connect. Please check your internet connection.';
-        _loading = false;
-      });
+      if (mounted) {
+        setState(() {
+          _error = 'Could not connect. Please check your internet connection.';
+          _loading = false;
+        });
+      }
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
     return Scaffold(
       appBar: AppBar(
         title: const Text('Forgot Password'),
         centerTitle: true,
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
-        child: _sent ? _buildSuccess() : _buildForm(isDark),
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 440),
+            child: SingleChildScrollView(
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              padding: const EdgeInsets.all(AppSpacing.xl),
+              child: _sent ? _buildSuccess() : _buildForm(),
+            ),
+          ),
+        ),
       ),
     );
   }
 
-  Widget _buildForm(bool isDark) {
+  Widget _badge(String emoji, Color tint) => Center(
+        child: Container(
+          width: 80, height: 80,
+          decoration: BoxDecoration(
+            color: tint.withOpacity(0.12),
+            shape: BoxShape.circle,
+          ),
+          child: Center(
+            child: ExcludeSemantics(
+              child: Text(emoji, style: const TextStyle(fontSize: 36)),
+            ),
+          ),
+        ),
+      );
+
+  Widget _buildForm() {
+    final scheme = Theme.of(context).colorScheme;
     return Form(
       key: _formKey,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const SizedBox(height: 20),
-
-          // Icon
-          Center(
-            child: Container(
-              width: 80, height: 80,
-              decoration: BoxDecoration(
-                color: _kPrimary.withOpacity(0.1),
-                shape: BoxShape.circle,
-              ),
-              child: const Center(
-                child: Text('🔑', style: TextStyle(fontSize: 36)),
-              ),
-            ),
-          ),
-          const SizedBox(height: 24),
-
-          const Text('Reset Your Password',
-              style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
-          const SizedBox(height: 8),
+          const SizedBox(height: AppSpacing.lg),
+          _badge('🔑', scheme.primary),
+          const SizedBox(height: AppSpacing.xl),
+          Text('Reset Your Password', style: context.appText.headlineSmall?.copyWith(fontWeight: FontWeight.w700)),
+          const SizedBox(height: AppSpacing.sm),
           Text(
             'Enter the email address associated with your account and we\'ll '
             'send you a link to reset your password.',
-            style: TextStyle(
-                fontSize: 14,
-                height: 1.5,
-                color: isDark ? Colors.white60 : Colors.black54),
+            style: context.appText.bodyMedium?.copyWith(
+                height: 1.5, color: scheme.onSurfaceVariant),
           ),
-          const SizedBox(height: 28),
+          const SizedBox(height: AppSpacing.xl),
 
-          // Email field
-          TextFormField(
-            controller:   _emailCtrl,
+          AppTextField(
+            label: 'Email Address',
+            hint: 'yourname@example.com',
+            controller: _emailCtrl,
+            prefixIcon: Icons.email_outlined,
             keyboardType: TextInputType.emailAddress,
-            autocorrect:  false,
-            decoration: InputDecoration(
-              labelText:   'Email Address',
-              hintText:    'yourname@example.com',
-              prefixIcon:  const Icon(Icons.email_outlined),
-              border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12)),
-              contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 16, vertical: 14),
-            ),
+            textInputAction: TextInputAction.done,
+            onFieldSubmitted: (_) {
+              if (!_loading) _submit();
+            },
             validator: (v) {
               if (v == null || v.trim().isEmpty) return 'Email is required';
               if (!v.contains('@') || !v.contains('.')) {
@@ -114,58 +118,24 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
             },
           ),
 
-          // Error
           if (_error != null) ...[
-            const SizedBox(height: 14),
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: Colors.red.withOpacity(0.1),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Row(children: [
-                const Icon(Icons.error_outline, color: Colors.red, size: 18),
-                const SizedBox(width: 8),
-                Expanded(child: Text(_error!,
-                    style: const TextStyle(color: Colors.red, fontSize: 13))),
-              ]),
-            ),
+            const SizedBox(height: AppSpacing.md),
+            _ErrorBox(message: _error!),
           ],
 
-          const SizedBox(height: 24),
-
-          // Submit button
-          SizedBox(
-            width: double.infinity,
-            height: 50,
-            child: ElevatedButton.icon(
-              onPressed: _loading ? null : _submit,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: _kPrimary,
-                foregroundColor: Colors.white,
-                disabledBackgroundColor: _kPrimary.withOpacity(0.4),
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14)),
-              ),
-              icon: _loading
-                  ? const SizedBox(width: 18, height: 18,
-                      child: CircularProgressIndicator(
-                          color: Colors.white, strokeWidth: 2))
-                  : const Icon(Icons.send_rounded),
-              label: Text(
-                _loading ? 'Sending...' : 'Send Reset Link',
-                style: const TextStyle(
-                    fontWeight: FontWeight.w700, fontSize: 15),
-              ),
-            ),
+          const SizedBox(height: AppSpacing.xl),
+          AppButton(
+            label: _loading ? 'Sending...' : 'Send Reset Link',
+            icon: Icons.send_rounded,
+            loading: _loading,
+            onTap: _submit,
           ),
 
-          const SizedBox(height: 16),
+          const SizedBox(height: AppSpacing.md),
           Center(
             child: TextButton(
               onPressed: () => Navigator.pop(context),
-              child: Text('Back to Login',
-                  style: TextStyle(color: _kPrimary)),
+              child: const Text('Back to Login'),
             ),
           ),
         ],
@@ -174,63 +144,64 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   }
 
   Widget _buildSuccess() {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final scheme = Theme.of(context).colorScheme;
     return Column(
       children: [
-        const SizedBox(height: 40),
-        Center(
-          child: Container(
-            width: 90, height: 90,
-            decoration: BoxDecoration(
-              color: const Color(0xFF10B981).withOpacity(0.12),
-              shape: BoxShape.circle,
-            ),
-            child: const Center(
-              child: Text('📧', style: TextStyle(fontSize: 42)),
-            ),
-          ),
-        ),
-        const SizedBox(height: 24),
-        const Text('Check Your Email',
+        const SizedBox(height: AppSpacing.xl),
+        _badge('📧', context.semantic.success),
+        const SizedBox(height: AppSpacing.xl),
+        Text('Check Your Email',
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
-        const SizedBox(height: 12),
+            style: context.appText.headlineSmall?.copyWith(fontWeight: FontWeight.w700)),
+        const SizedBox(height: AppSpacing.md),
         Text(
           'We\'ve sent a password reset link to:\n${_emailCtrl.text.trim()}\n\n'
           'Click the link in the email to create a new password. '
           'The link expires in 60 minutes.\n\n'
           'Don\'t see it? Check your spam or junk folder.',
           textAlign: TextAlign.center,
-          style: TextStyle(
-              fontSize: 14,
-              height: 1.6,
-              color: isDark ? Colors.white60 : Colors.black54),
+          style: context.appText.bodyMedium?.copyWith(
+              height: 1.6, color: scheme.onSurfaceVariant),
         ),
-        const SizedBox(height: 32),
-        SizedBox(
-          width: double.infinity,
-          height: 50,
-          child: ElevatedButton(
-            onPressed: () => Navigator.pop(context),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: _kPrimary,
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14)),
-            ),
-            child: const Text('Back to Login',
-                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
-          ),
+        const SizedBox(height: AppSpacing.xxl),
+        AppButton(
+          label: 'Back to Login',
+          onTap: () => Navigator.pop(context),
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: AppSpacing.md),
         TextButton(
           onPressed: () => setState(() { _sent = false; _error = null; }),
-          child: Text('Try a different email',
-              style: TextStyle(
-                  color: isDark ? Colors.white54 : Colors.black45,
-                  fontSize: 13)),
+          child: const Text('Try a different email'),
         ),
       ],
+    );
+  }
+}
+
+class _ErrorBox extends StatelessWidget {
+  final String message;
+  const _ErrorBox({required this.message});
+
+  @override
+  Widget build(BuildContext context) {
+    final sem = context.semantic;
+    return Semantics(
+      liveRegion: true,
+      child: Container(
+        padding: const EdgeInsets.all(AppSpacing.md),
+        decoration: BoxDecoration(
+          color: sem.error.withOpacity(0.10),
+          borderRadius: BorderRadius.circular(AppRadius.md),
+        ),
+        child: Row(children: [
+          Icon(Icons.error_outline, color: sem.errorText, size: 20),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Text(message,
+                style: TextStyle(color: sem.errorText, fontSize: 14)),
+          ),
+        ]),
+      ),
     );
   }
 }
