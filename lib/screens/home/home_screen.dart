@@ -2,9 +2,11 @@
 //
 // Responsive shell.
 //
-// Mobile (<900px):  current bottom NavigationBar — unchanged.
+// Mobile (<900px):  bottom NavigationBar with five destinations
+//                   (Home, Search, Saved, Planner, Profile; Admin is added
+//                   for admins). Offline Materials moved to Profile > Downloads,
+//                   with a shortcut on the Saved screen.
 // Desktop (≥900px): left NavigationRail replaces bottom nav.
-//                   On web, the Offline tab is hidden (no filesystem).
 //
 // The IndexedStack and all tab screens are identical on both layouts.
 // Only the navigation chrome changes.
@@ -66,34 +68,24 @@ class _HomeScreenState extends State<HomeScreen> {
   final _homeTab     = const _HomeTab();
   final _searchTab   = const SearchScreen();
   final _bookmarkTab = const BookmarksScreen();
-  final _offlineTab  = const OfflineScreen();
   final _plannerTab  = const StudyPlannerScreen();
   final _profileTab  = const ProfileScreen();
   final _adminTab    = const AdminDashboard();
 
-  // On web, the Offline tab is hidden — no local filesystem.
-  // Tab order: Home · Search · Saved · [Offline on mobile] · Planner · [Admin] · Profile
-  List<Widget> _screens(bool isAdmin) {
-    final base = kIsWeb
-        ? [_homeTab, _searchTab, _bookmarkTab, _plannerTab, _profileTab]
-        : [_homeTab, _searchTab, _bookmarkTab, _offlineTab, _plannerTab, _profileTab];
-    if (isAdmin) {
-      final adminPos = kIsWeb ? 4 : 5;
-      return [...base.sublist(0, adminPos), _adminTab, ...base.sublist(adminPos)];
-    }
-    return base;
-  }
+  // Tab order (same on every platform):
+  //   Home · Search · Saved · Planner · [Admin] · Profile
+  // Offline Materials is no longer a tab: it lives in Profile > Downloads and
+  // is also reachable from the Saved screen.
+  List<Widget> _screens(bool isAdmin) => [
+        _homeTab, _searchTab, _bookmarkTab, _plannerTab,
+        if (isAdmin) _adminTab,
+        _profileTab,
+      ];
 
-  int _adminTabIndex(bool isAdmin) {
-    if (!isAdmin) return -1;
-    return kIsWeb ? 4 : 5;
-  }
+  int _adminTabIndex(bool isAdmin) => isAdmin ? 4 : -1;
 
-  // Planner tab index depends on platform and admin status
-  int _plannerTabIndex(bool isAdmin) {
-    if (kIsWeb) return isAdmin ? 5 : 3;
-    return isAdmin ? 6 : 4;
-  }
+  // Planner is always the fourth tab.
+  int _plannerTabIndex(bool isAdmin) => 3;
 
   bool _statsFetched = false;
 
@@ -196,11 +188,6 @@ class _HomeScreenState extends State<HomeScreen> {
           icon: Icon(Icons.bookmark_outline),
           selectedIcon: Icon(Icons.bookmark_rounded),
           label: 'Saved'),
-      if (!kIsWeb)
-        const NavigationDestination(
-            icon: Icon(Icons.download_for_offline_outlined),
-            selectedIcon: Icon(Icons.download_for_offline_rounded),
-            label: 'Offline'),
       NavigationDestination(
           icon: _PlannerNavIcon(
               icon: Icons.calendar_today_outlined, badge: plannerBadge),
@@ -647,11 +634,10 @@ class _HomeTabState extends State<_HomeTab> with WidgetsBindingObserver {
                           icon: Icons.download_done_rounded,
                           label: 'Downloaded',
                           color: Colors.green,
-                          onTap: () {
-                            final shell = context
-                                .findAncestorStateOfType<_HomeScreenState>();
-                            shell?.setState(() => shell._index = 3);
-                          },
+                          // Offline is no longer a tab: open it as a screen.
+                          onTap: () => Navigator.push(context,
+                              MaterialPageRoute(
+                                  builder: (_) => const OfflineScreen())),
                         ),
                       ),
                     ],
