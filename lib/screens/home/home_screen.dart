@@ -579,6 +579,22 @@ class _HomeTabState extends State<_HomeTab> with WidgetsBindingObserver {
                     message: 'Showing saved data — connect to the internet to refresh.'),
               ),
 
+            // Exam prep banner (shown when exam material exists), kept at the
+            // top like before.
+            if (data != null && data.examPrepCount > 0)
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(AppSpacing.screenMargin,
+                      AppSpacing.lg, AppSpacing.screenMargin, 0),
+                  child: ExamPrepBanner(
+                      count: data.examPrepCount, onTap: _goToExamPrep),
+                ),
+              ),
+
+            // Study reminders: collapsed to its title; tap to expand. Shown
+            // only when sessions are scheduled today.
+            const SliverToBoxAdapter(child: _StudyRemindersCard()),
+
             // B. Study progress (existing streak and quote data)
             if (data != null)
               SliverToBoxAdapter(
@@ -618,17 +634,6 @@ class _HomeTabState extends State<_HomeTab> with WidgetsBindingObserver {
             // D. Study tools
             section('Study Tools',
                 HomeToolsGrid(tools: tools, singleRow: isDesktop)),
-
-            // Exam prep banner (shown when exam material exists)
-            if (data != null && data.examPrepCount > 0)
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(AppSpacing.screenMargin,
-                      AppSpacing.lg, AppSpacing.screenMargin, 0),
-                  child: ExamPrepBanner(
-                      count: data.examPrepCount, onTap: _goToExamPrep),
-                ),
-              ),
 
             // E. Browse academic materials
             SliverToBoxAdapter(
@@ -707,9 +712,6 @@ class _HomeTabState extends State<_HomeTab> with WidgetsBindingObserver {
                   ),
                 ),
               ),
-
-            // G. Study reminders (only when sessions are scheduled today)
-            const SliverToBoxAdapter(child: _StudyRemindersCard()),
 
             const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.xxl)),
           ],
@@ -897,8 +899,15 @@ class _ErrorBanner extends StatelessWidget {
 
 const _kPlannerAccent = Color(0xFF6C63FF);
 
-class _StudyRemindersCard extends StatelessWidget {
+class _StudyRemindersCard extends StatefulWidget {
   const _StudyRemindersCard();
+
+  @override
+  State<_StudyRemindersCard> createState() => _StudyRemindersCardState();
+}
+
+class _StudyRemindersCardState extends State<_StudyRemindersCard> {
+  bool _expanded = false;
 
   void _openSheet(BuildContext context, List<TodayStudySession> sessions) {
     showModalBottomSheet(
@@ -914,78 +923,118 @@ class _StudyRemindersCard extends StatelessWidget {
     final planner     = context.watch<StudyPlannerProvider>();
     final unfinished  = planner.unfinishedToday;
 
-    // Conditions: only render when there's at least one unfinished
-    // session scheduled today. Otherwise, render nothing at all.
+    // Only render when there is at least one unfinished session today.
     if (unfinished.isEmpty) return const SizedBox.shrink();
 
-    final scheme = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final count  = unfinished.length;
+    final text  = context.appText;
+    final muted = context.colors.onSurfaceVariant;
+    final count = unfinished.length;
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(AppSpacing.screenMargin,
-          AppSpacing.sectionGap, AppSpacing.screenMargin, 0),
+          AppSpacing.md, AppSpacing.screenMargin, 0),
       child: Material(
         color: Theme.of(context).cardColor,
-        borderRadius: BorderRadius.circular(16),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(16),
-          onTap: () => _openSheet(context, unfinished),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: _kPlannerAccent.withOpacity(0.25)),
-            ),
-            child: Row(
-              children: [
-                Container(
-                  width: 44, height: 44,
-                  decoration: BoxDecoration(
-                    color: _kPlannerAccent.withOpacity(0.12),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: const Center(
-                    child: Text('📚', style: TextStyle(fontSize: 20)),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('Study Reminders',
-                          style: TextStyle(
-                              fontWeight: FontWeight.w700,
-                              fontSize: 14,
-                              color: scheme.onSurface)),
-                      const SizedBox(height: 2),
-                      Text(
-                        'You have $count study session${count == 1 ? '' : 's'} scheduled today.',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: isDark ? Colors.white60 : Colors.black54,
+        borderRadius: AppRadius.lgAll,
+        child: Container(
+          decoration: BoxDecoration(
+            borderRadius: AppRadius.lgAll,
+            border: Border.all(color: _kPlannerAccent.withOpacity(0.25)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Always visible: title, count and the expand arrow.
+              Semantics(
+                button: true,
+                expanded: _expanded,
+                label: 'Study Reminders, $count today',
+                child: InkWell(
+                  borderRadius: AppRadius.lgAll,
+                  onTap: () => setState(() => _expanded = !_expanded),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(
+                        minHeight: AppSizes.minTouchTarget),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.md + 2,
+                          vertical: AppSpacing.md),
+                      child: Row(children: [
+                        Container(
+                          width: 36, height: 36,
+                          decoration: BoxDecoration(
+                            color: _kPlannerAccent.withOpacity(0.12),
+                            borderRadius: AppRadius.mdAll,
+                          ),
+                          child: const Center(
+                            child: Text('📚', style: TextStyle(fontSize: 18)),
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 4),
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text("View Today's Sessions",
-                              style: TextStyle(
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w600,
-                                  color: _kPlannerAccent)),
-                          const SizedBox(width: 2),
-                          const Icon(Icons.keyboard_arrow_down_rounded,
-                              size: 16, color: _kPlannerAccent),
-                        ],
-                      ),
-                    ],
+                        const SizedBox(width: AppSpacing.md),
+                        Expanded(
+                          child: Text('Study Reminders',
+                              style: text.titleSmall?.copyWith(
+                                  fontWeight: FontWeight.w700)),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 8, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: _kPlannerAccent.withOpacity(0.14),
+                            borderRadius: AppRadius.pillAll,
+                          ),
+                          child: Text('$count today',
+                              style: text.labelMedium?.copyWith(
+                                  color: context.semantic.premiumText,
+                                  fontWeight: FontWeight.w700)),
+                        ),
+                        const SizedBox(width: AppSpacing.xs),
+                        AnimatedRotation(
+                          turns: _expanded ? 0.5 : 0,
+                          duration: const Duration(milliseconds: 200),
+                          child: Icon(Icons.keyboard_arrow_down_rounded,
+                              color: muted),
+                        ),
+                      ]),
+                    ),
                   ),
                 ),
-              ],
-            ),
+              ),
+
+              // Expanded content.
+              AnimatedSize(
+                duration: const Duration(milliseconds: 200),
+                curve: Curves.easeInOut,
+                alignment: Alignment.topCenter,
+                child: _expanded
+                    ? Padding(
+                        padding: const EdgeInsets.fromLTRB(AppSpacing.md + 2, 0,
+                            AppSpacing.md + 2, AppSpacing.md),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'You have $count study session${count == 1 ? '' : 's'} scheduled today.',
+                              style: text.bodyMedium?.copyWith(color: muted),
+                            ),
+                            const SizedBox(height: AppSpacing.sm),
+                            TextButton.icon(
+                              onPressed: () => _openSheet(context, unfinished),
+                              icon: const Icon(Icons.list_alt_rounded,
+                                  size: AppSizes.iconMd),
+                              label: const Text("View Today's Sessions"),
+                              style: TextButton.styleFrom(
+                                foregroundColor: context.semantic.premiumText,
+                                padding: EdgeInsets.zero,
+                                alignment: Alignment.centerLeft,
+                              ),
+                            ),
+                          ],
+                        ),
+                      )
+                    : const SizedBox(width: double.infinity),
+              ),
+            ],
           ),
         ),
       ),
