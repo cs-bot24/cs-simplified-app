@@ -26,7 +26,6 @@ import '../../providers/admin_stats_provider.dart';
 import '../../providers/study_planner_provider.dart';
 import '../../models/level_model.dart';
 import '../../widgets/skeleton_loader.dart';
-import '../../widgets/streak_badge.dart';
 import '../../widgets/material_card.dart';
 import '../../widgets/exam_prep_banner.dart';
 import '../../widgets/section_header.dart';
@@ -48,6 +47,9 @@ import '../groups/study_groups_screen.dart';
 import '../../services/study_groups_api.dart';
 import '../lecturer/ai_lecturer_screen.dart';
 import '../../widgets/requires_internet_view.dart';
+import '../../theme/app_tokens.dart';
+import '../../widgets/app_card.dart';
+import 'home_widgets.dart';
 
 // ── Responsive breakpoint ─────────────────────────────────────────────────────
 // See lib/core/breakpoints.dart (Phase 2, Task 15) — kept as a local alias
@@ -495,15 +497,77 @@ class _HomeTabState extends State<_HomeTab> with WidgetsBindingObserver {
     final name     = auth.user?.fullName.split(' ').first ?? 'Student';
     final isDesktop = MediaQuery.of(context).size.width >= _kDesktopBreakpoint;
 
+    final data = home.data;
+    final tools = <HomeToolData>[
+      HomeToolData(
+        icon: Icons.auto_awesome_rounded,
+        title: 'AI Tutor',
+        description: 'Ask questions and get clear explanations',
+        badge: 'PRO',
+        onTap: () => requireInternet(context,
+            featureName: 'AI Tutor',
+            onProceed: () => Navigator.push(context,
+                MaterialPageRoute(builder: (_) => const AiTutorScreen()))),
+      ),
+      HomeToolData(
+        icon: Icons.school_rounded,
+        title: 'AI Lecturer',
+        description: 'Learn any topic step by step',
+        onTap: () => requireInternet(context,
+            featureName: 'AI Lecturer',
+            onProceed: () => Navigator.push(context,
+                MaterialPageRoute(builder: (_) => const AiLecturerScreen()))),
+      ),
+      HomeToolData(
+        icon: Icons.calendar_today_rounded,
+        title: 'Study Planner',
+        description: 'Plan sessions and get reminders',
+        badge: 'PRO',
+        onTap: () => Navigator.push(context,
+            MaterialPageRoute(builder: (_) => const StudyPlannerScreen())),
+      ),
+      HomeToolData(
+        icon: Icons.groups_rounded,
+        title: 'Study Groups',
+        description: 'Chat and study together',
+        badge: _groupUnread > 0
+            ? (_groupUnread > 99 ? '99+ new' : '$_groupUnread new')
+            : 'NEW',
+        badgeHot: _groupUnread > 0,
+        onTap: () => requireInternet(context,
+            featureName: 'Study Groups',
+            onProceed: () => Navigator.push(context,
+                    MaterialPageRoute(builder: (_) => const StudyGroupsScreen()))
+                .then((_) => _loadGroupUnread())),
+      ),
+    ];
+
+    Widget section(String title, Widget child,
+            {double top = AppSpacing.sectionGap}) =>
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(
+                AppSpacing.screenMargin, top, AppSpacing.screenMargin, 0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SectionHeader(title: title),
+                const SizedBox(height: AppSpacing.sm),
+                child,
+              ],
+            ),
+          ),
+        );
+
     final content = Scaffold(
       body: RefreshIndicator(
         onRefresh: _onRefresh,
         child: CustomScrollView(
           slivers: [
 
-            // ── 1. Hero header ──────────────────────────────────────────────
+            // A. Header: greeting, branding, notifications
             SliverToBoxAdapter(
-              child: _buildHeader(context, scheme, name, home, isDesktop),
+              child: _buildHeader(context, scheme, name, isDesktop),
             ),
 
             if (home.loading && home.data == null)
@@ -515,217 +579,63 @@ class _HomeTabState extends State<_HomeTab> with WidgetsBindingObserver {
                     message: 'Showing saved data — connect to the internet to refresh.'),
               ),
 
-            // ── 2. Exam prep banner ─────────────────────────────────────────
-            if (home.data != null && home.data!.examPrepCount > 0)
+            // B. Study progress (existing streak and quote data)
+            if (data != null)
               SliverToBoxAdapter(
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 22, 20, 0),
-                  child: ExamPrepBanner(
-                      count: home.data!.examPrepCount, onTap: _goToExamPrep),
-                ),
-              ),
-
-            // ── 2b. Study Reminders card ─────────────────────────────────────
-            const SliverToBoxAdapter(child: _StudyRemindersCard()),
-
-            // ── 3. Leaderboard entry card ────────────────────────────────────
-            if (home.data != null)
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
-                  child: _LeaderboardEntryCard(
-                    streak: home.data!.streak.currentStreak,
-                    onTap: () => requireInternet(context,
+                  padding: const EdgeInsets.fromLTRB(AppSpacing.screenMargin,
+                      AppSpacing.lg, AppSpacing.screenMargin, 0),
+                  child: HomeProgressCard(
+                    streak: data.streak,
+                    quote: data.dailyQuote,
+                    onChampions: () => requireInternet(context,
                         featureName: 'Leaderboard',
                         onProceed: () => Navigator.push(context,
                             MaterialPageRoute(
                                 builder: (_) => const StudyChampionsScreen()))),
+                    onShare: () => Navigator.push(context,
+                        MaterialPageRoute(
+                            builder: (_) => const ShareProgressScreen())),
                   ),
                 ),
               ),
 
-            // ── 4. Trending materials ───────────────────────────────────────
-            if (home.data != null &&
-                home.data!.trendingMaterials.isNotEmpty) ...  [
+            // C. Continue learning
+            if (data != null)
+              section(
+                'Continue Learning',
+                HomeContinueSection(
+                  recent: data.recentlyViewed,
+                  onBrowse: () {
+                    // Search is the second tab.
+                    final shell =
+                        context.findAncestorStateOfType<_HomeScreenState>();
+                    shell?.setState(() => shell._index = 1);
+                  },
+                ),
+              ),
+
+            // D. Study tools
+            section('Study Tools',
+                HomeToolsGrid(tools: tools, singleRow: isDesktop)),
+
+            // Exam prep banner (shown when exam material exists)
+            if (data != null && data.examPrepCount > 0)
               SliverToBoxAdapter(
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 26, 20, 12),
-                  child: SectionHeader(title: '📈 Trending This Week'),
+                  padding: const EdgeInsets.fromLTRB(AppSpacing.screenMargin,
+                      AppSpacing.lg, AppSpacing.screenMargin, 0),
+                  child: ExamPrepBanner(
+                      count: data.examPrepCount, onTap: _goToExamPrep),
                 ),
               ),
-              SliverToBoxAdapter(
-                child: SizedBox(
-                  height: 150,
-                  child: ListView.builder(
-                    scrollDirection: Axis.horizontal,
-                    padding: const EdgeInsets.symmetric(horizontal: 20),
-                    itemCount: home.data!.trendingMaterials.length,
-                    itemBuilder: (_, i) => MaterialCard.horizontal(
-                        material: home.data!.trendingMaterials[i]),
-                  ),
-                ),
-              ),
-            ],
 
-            // ── 5. Continue reading ─────────────────────────────────────────
-            if (home.data != null &&
-                home.data!.recentlyViewed.isNotEmpty) ...[
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 26, 20, 12),
-                  child: SectionHeader(title: '⏱ Continue Reading'),
-                ),
-              ),
-              SliverPadding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                sliver: SliverList(
-                  delegate: SliverChildBuilderDelegate(
-                    (_, i) => MaterialCard.vertical(
-                        material: home.data!.recentlyViewed[i]),
-                    childCount: home.data!.recentlyViewed.length,
-                  ),
-                ),
-              ),
-            ],
-
-            // ── 7. Quick Actions ────────────────────────────────────────────
+            // E. Browse academic materials
             SliverToBoxAdapter(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 24, 20, 0),
-                child: SectionHeader(title: 'Quick Actions'),
-              ),
-            ),
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: _QuickActionCard(
-                        icon: Icons.add_comment_outlined,
-                        label: 'Request\nMaterial',
-                        color: Colors.teal,
-                        onTap: () => requireInternet(context,
-                            featureName: 'Request Material',
-                            onProceed: () => Navigator.push(context,
-                                MaterialPageRoute(
-                                    builder: (_) =>
-                                        const RequestMaterialScreen()))),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: _QuickActionCard(
-                        icon: Icons.bookmark_outline_rounded,
-                        label: 'My\nBookmarks',
-                        color: Colors.indigo,
-                        onTap: () {
-                          final shell = context
-                              .findAncestorStateOfType<_HomeScreenState>();
-                          shell?.setState(() => shell._index = 2);
-                        },
-                      ),
-                    ),
-                    // Hide "Downloaded" quick action on web
-                    if (!kIsWeb) ...[
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: _QuickActionCard(
-                          icon: Icons.download_done_rounded,
-                          label: 'Downloaded',
-                          color: Colors.green,
-                          // Offline is no longer a tab: open it as a screen.
-                          onTap: () => Navigator.push(context,
-                              MaterialPageRoute(
-                                  builder: (_) => const OfflineScreen())),
-                        ),
-                      ),
-                    ],
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: _QuickActionCard(
-                        icon: Icons.school_rounded,
-                        label: 'AI Lecturer',
-                        color: const Color(0xFF1A3C6E),
-                        wide: false,
-                        onTap: () => requireInternet(
-                          context,
-                          featureName: 'AI Lecturer',
-                          onProceed: () => Navigator.push(
-                            context,
-                            MaterialPageRoute(builder: (_) => const AiLecturerScreen()),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-
-            // AI Tutor card
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
-                child: _QuickActionCard(
-                  icon: Icons.auto_awesome_rounded,
-                  label: 'AI Tutor',
-                  color: const Color(0xFF1A3C6E),
-                  wide: true,
-                  onTap: () => requireInternet(context,
-                      featureName: 'AI Tutor',
-                      onProceed: () => Navigator.push(context,
-                          MaterialPageRoute(
-                              builder: (_) => const AiTutorScreen()))),
-                ),
-              ),
-            ),
-
-            // Study Groups card
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
-                child: _QuickActionCard(
-                  icon: Icons.groups_rounded,
-                  label: 'Study Groups',
-                  color: const Color(0xFF00838F),
-                  wide: true,
-                  badge: _groupUnread > 0
-                      ? (_groupUnread > 99 ? '99+ new' : '$_groupUnread new')
-                      : 'NEW',
-                  badgeHot: _groupUnread > 0,
-                  onTap: () => requireInternet(context,
-                      featureName: 'Study Groups',
-                      onProceed: () => Navigator.push(context,
-                          MaterialPageRoute(
-                              builder: (_) => const StudyGroupsScreen()))
-                          .then((_) => _loadGroupUnread())),
-                ),
-              ),
-            ),
-
-            // Study Planner card
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
-                child: _QuickActionCard(
-                  icon: Icons.calendar_today_rounded,
-                  label: 'Study Planner',
-                  color: const Color(0xFF6C63FF),
-                  wide: true,
-                  onTap: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                        builder: (_) => const StudyPlannerScreen()),
-                  ),
-                ),
-              ),
-            ),
-
-            // ── 8. Browse by level ──────────────────────────────────────────
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 28, 20, 14),
+                padding: const EdgeInsets.fromLTRB(AppSpacing.screenMargin,
+                    AppSpacing.sectionGap, AppSpacing.screenMargin,
+                    AppSpacing.sm),
                 child: SectionHeader(title: 'Browse by Level'),
               ),
             ),
@@ -733,13 +643,15 @@ class _HomeTabState extends State<_HomeTab> with WidgetsBindingObserver {
             if (academic.loading)
               const SliverToBoxAdapter(
                 child: Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 20),
+                  padding: EdgeInsets.symmetric(
+                      horizontal: AppSpacing.screenMargin),
                   child: SkeletonList(count: 3),
                 ),
               )
             else
               SliverPadding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
+                padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.screenMargin),
                 sliver: SliverList(
                   delegate: SliverChildBuilderDelegate(
                     (ctx, i) {
@@ -759,10 +671,35 @@ class _HomeTabState extends State<_HomeTab> with WidgetsBindingObserver {
                 ),
               ),
 
+            // F. Trending
+            if (data != null && data.trendingMaterials.isNotEmpty) ...[
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(AppSpacing.screenMargin,
+                      AppSpacing.lg, AppSpacing.screenMargin, AppSpacing.sm),
+                  child: SectionHeader(title: 'Trending This Week'),
+                ),
+              ),
+              SliverToBoxAdapter(
+                child: SizedBox(
+                  height: 150,
+                  child: ListView.builder(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.screenMargin),
+                    itemCount: data.trendingMaterials.length,
+                    itemBuilder: (_, i) => MaterialCard.horizontal(
+                        material: data.trendingMaterials[i]),
+                  ),
+                ),
+              ),
+            ],
+
             if (home.error != null && home.data == null)
               SliverToBoxAdapter(
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+                  padding: const EdgeInsets.fromLTRB(AppSpacing.screenMargin,
+                      AppSpacing.lg, AppSpacing.screenMargin, 0),
                   child: _ErrorBanner(
                     message: home.error!,
                     onRetry: () =>
@@ -771,7 +708,10 @@ class _HomeTabState extends State<_HomeTab> with WidgetsBindingObserver {
                 ),
               ),
 
-            const SliverToBoxAdapter(child: SizedBox(height: 32)),
+            // G. Study reminders (only when sessions are scheduled today)
+            const SliverToBoxAdapter(child: _StudyRemindersCard()),
+
+            const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.xxl)),
           ],
         ),
       ),
@@ -793,110 +733,78 @@ class _HomeTabState extends State<_HomeTab> with WidgetsBindingObserver {
   }
 
   Widget _buildHeader(BuildContext context, ColorScheme scheme,
-      String name, HomeProvider home, bool isDesktop) {
+      String name, bool isDesktop) {
+    final topInset = MediaQuery.of(context).padding.top;
     return Container(
       padding: EdgeInsets.fromLTRB(
-          24, isDesktop ? 32 : 56, 24, 28),
+          AppSpacing.xl, isDesktop ? AppSpacing.xl : topInset + AppSpacing.md,
+          AppSpacing.xl, AppSpacing.lg + 4),
       decoration: BoxDecoration(
         color: scheme.primary,
-        borderRadius: const BorderRadius.vertical(bottom: Radius.circular(28)),
+        borderRadius: const BorderRadius.vertical(bottom: Radius.circular(24)),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Row(
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Hello, $name 👋',
-                        style: const TextStyle(
-                            color: Colors.white70, fontSize: 14)),
-                    const SizedBox(height: 2),
-                    const Text('CS Simplified',
-                        style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 22,
-                            fontWeight: FontWeight.bold)),
-                  ],
-                ),
-              ),
-              if (home.data != null)
-                Padding(
-                  padding: const EdgeInsets.only(right: 10),
-                  child: StreakBadge(streak: home.data!.streak),
-                ),
-              Consumer<NotificationProvider>(
-                builder: (_, notifs, __) => GestureDetector(
-                  onTap: () => Navigator.push(context,
-                      MaterialPageRoute(
-                          builder: (_) => const NotificationsScreen())),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Hello, $name 👋',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                        color: Colors.white70, fontSize: 14)),
+                const SizedBox(height: 2),
+                const Text('CS Simplified',
+                    style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 22,
+                        fontWeight: FontWeight.bold)),
+              ],
+            ),
+          ),
+          Consumer<NotificationProvider>(
+            builder: (_, notifs, __) => Semantics(
+              button: true,
+              label: notifs.unreadCount > 0
+                  ? 'Notifications, ${notifs.unreadCount} unread'
+                  : 'Notifications',
+              child: InkWell(
+                borderRadius: AppRadius.mdAll,
+                onTap: () => Navigator.push(context,
+                    MaterialPageRoute(
+                        builder: (_) => const NotificationsScreen())),
+                child: SizedBox(
+                  width: AppSizes.minTouchTarget,
+                  height: AppSizes.minTouchTarget,
                   child: Stack(
+                    alignment: Alignment.center,
                     children: [
                       Container(
                         width: 42, height: 42,
                         decoration: BoxDecoration(
                           color: Colors.white24,
-                          borderRadius: BorderRadius.circular(12),
+                          borderRadius: AppRadius.mdAll,
                         ),
                         child: const Icon(Icons.notifications_outlined,
-                            color: Colors.white, size: 20),
+                            color: Colors.white, size: AppSizes.iconLg - 2),
                       ),
                       if (notifs.unreadCount > 0)
                         Positioned(
-                          top: 6, right: 6,
+                          top: 8, right: 8,
                           child: Container(
-                            width: 9, height: 9,
-                            decoration: const BoxDecoration(
-                                color: Colors.red, shape: BoxShape.circle),
+                            width: 10, height: 10,
+                            decoration: BoxDecoration(
+                                color: context.semantic.error,
+                                shape: BoxShape.circle),
                           ),
                         ),
                     ],
                   ),
                 ),
               ),
-            ],
-          ),
-
-          if (home.data?.dailyQuote != null) ...[
-            const SizedBox(height: 18),
-            Container(
-              padding: const EdgeInsets.only(left: 12),
-              decoration: const BoxDecoration(
-                border: Border(
-                  left: BorderSide(color: Colors.white38, width: 2),
-                ),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    '"${home.data!.dailyQuote!.quoteText}"',
-                    maxLines: 3,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 13.5,
-                      fontStyle: FontStyle.italic,
-                      height: 1.5,
-                    ),
-                  ),
-                  if (home.data!.dailyQuote!.author != null) ...[
-                    const SizedBox(height: 4),
-                    Text(
-                      '— ${home.data!.dailyQuote!.author}',
-                      style: const TextStyle(
-                        color: Colors.white60,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ],
-                ],
-              ),
             ),
-          ],
+          ),
         ],
       ),
     );
@@ -913,44 +821,42 @@ class _LevelCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 14),
-        padding: const EdgeInsets.all(20),
-        decoration: BoxDecoration(
-          color: Theme.of(context).cardColor,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: scheme.primary.withOpacity(0.1)),
-        ),
+    final text = context.appText;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.md),
+      child: AppCard(
+        onTap: onTap,
+        semanticLabel: 'Browse ${level.levelName}',
+        padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.lg, vertical: AppSpacing.md),
         child: Row(children: [
           Container(
-            width: 52, height: 52,
+            width: 48, height: 48,
             decoration: BoxDecoration(
-              color: scheme.primary.withOpacity(0.1),
-              borderRadius: BorderRadius.circular(14),
+              color: context.colors.primary.withOpacity(0.10),
+              borderRadius: AppRadius.mdAll,
             ),
             child: Center(
                 child: Text(level.emoji,
-                    style: const TextStyle(fontSize: 26))),
+                    style: const TextStyle(fontSize: 24))),
           ),
-          const SizedBox(width: 16),
+          const SizedBox(width: AppSpacing.lg),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(level.levelName,
-                    style: const TextStyle(
-                        fontSize: 17, fontWeight: FontWeight.w600)),
+                    style: text.titleMedium
+                        ?.copyWith(fontWeight: FontWeight.w600)),
                 const SizedBox(height: 2),
-                Text('Tap to browse courses',
-                    style: TextStyle(fontSize: 12, color: Colors.grey[500])),
+                Text('Semesters and courses',
+                    style: text.bodySmall
+                        ?.copyWith(color: context.colors.onSurfaceVariant)),
               ],
             ),
           ),
-          Icon(Icons.arrow_forward_ios_rounded,
-              size: 16, color: Colors.grey[400]),
+          Icon(Icons.chevron_right_rounded,
+              color: context.colors.onSurfaceVariant),
         ]),
       ),
     );
@@ -967,179 +873,19 @@ class _ErrorBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      decoration: BoxDecoration(
-        color: Colors.red.withOpacity(0.08),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.red.withOpacity(0.2)),
-      ),
+    final sem = context.semantic;
+    return AppCard.tinted(
+      tint: sem.error,
+      padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.lg, vertical: AppSpacing.md),
+      radius: AppRadius.md,
       child: Row(children: [
-        const Icon(Icons.error_outline, color: Colors.red, size: 18),
-        const SizedBox(width: 10),
+        Icon(Icons.error_outline, color: sem.error, size: AppSizes.iconMd),
+        const SizedBox(width: AppSpacing.md),
         Expanded(child: Text(message,
-            style: const TextStyle(fontSize: 13, color: Colors.red))),
-        TextButton(
-            onPressed: onRetry,
-            child: const Text('Retry', style: TextStyle(fontSize: 12))),
+            style: context.appText.bodySmall?.copyWith(color: sem.errorText))),
+        TextButton(onPressed: onRetry, child: const Text('Retry')),
       ]),
-    );
-  }
-}
-
-
-// ── Quick action card ─────────────────────────────────────────────────────────
-
-class _QuickActionCard extends StatelessWidget {
-  final IconData     icon;
-  final String       label;
-  final Color        color;
-  final VoidCallback onTap;
-  final bool         wide;
-  final String       badge;
-  final bool         badgeHot; // red 'N new' style for unread messages
-
-  const _QuickActionCard({
-    required this.icon,
-    required this.label,
-    required this.color,
-    required this.onTap,
-    this.wide = false,
-    this.badge = 'PRO',
-    this.badgeHot = false,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      child: GestureDetector(
-        onTap: onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 150),
-          padding: wide
-              ? const EdgeInsets.symmetric(vertical: 14, horizontal: 20)
-              : const EdgeInsets.symmetric(vertical: 16),
-          decoration: BoxDecoration(
-            color: color.withOpacity(0.08),
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: color.withOpacity(0.2)),
-          ),
-          child: wide
-              ? Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(icon, color: color, size: 24),
-                    const SizedBox(width: 10),
-                    Text(label,
-                        style: TextStyle(fontSize: 13,
-                            fontWeight: FontWeight.w600, color: color)),
-                    const SizedBox(width: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 7, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: badgeHot ? Colors.red : color.withOpacity(0.15),
-                        borderRadius: BorderRadius.circular(badgeHot ? 10 : 6),
-                      ),
-                      child: Text(badge,
-                          style: TextStyle(fontSize: 10,
-                              fontWeight: FontWeight.bold,
-                              color: badgeHot ? Colors.white : color)),
-                    ),
-                  ],
-                )
-              : Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(icon, color: color, size: 26),
-                    const SizedBox(height: 8),
-                    Text(label,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            color: color, height: 1.3)),
-                  ],
-                ),
-        ),
-      ),
-    );
-  }
-}
-
-
-// ── Leaderboard entry card ────────────────────────────────────────────────────
-
-class _LeaderboardEntryCard extends StatelessWidget {
-  final int          streak;
-  final VoidCallback onTap;
-  const _LeaderboardEntryCard({required this.streak, required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        decoration: BoxDecoration(
-          gradient: LinearGradient(colors: [
-            Colors.amber.withOpacity(0.15),
-            scheme.primary.withOpacity(0.08),
-          ]),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: Colors.amber.withOpacity(0.3)),
-        ),
-        child: Row(children: [
-          const Text('🏆', style: TextStyle(fontSize: 28)),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text('Study Champions',
-                    style: TextStyle(
-                        fontWeight: FontWeight.bold, fontSize: 14)),
-                const SizedBox(height: 2),
-                Text(
-                  streak > 0
-                      ? 'Your streak: $streak day${streak == 1 ? '' : 's'} 🔥'
-                      : 'Start studying to join the leaderboard',
-                  style: TextStyle(fontSize: 12, color: Colors.grey[500]),
-                ),
-              ],
-            ),
-          ),
-          Row(children: [
-            Container(
-              padding: const EdgeInsets.symmetric(
-                  horizontal: 10, vertical: 5),
-              decoration: BoxDecoration(
-                color: Colors.amber.withOpacity(0.15),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: const Text('View',
-                  style: TextStyle(fontSize: 12,
-                      fontWeight: FontWeight.bold, color: Colors.amber)),
-            ),
-            const SizedBox(width: 6),
-              GestureDetector(
-                onTap: () => Navigator.push(context,
-                    MaterialPageRoute(
-                        builder: (_) => const ShareProgressScreen())),
-                child: Container(
-                  padding: const EdgeInsets.all(5),
-                  decoration: BoxDecoration(
-                    color: Colors.amber.withOpacity(0.15),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: const Icon(Icons.share_rounded,
-                      size: 14, color: Colors.amber),
-                ),
-              ),
-          ]),
-        ]),
-      ),
     );
   }
 }
@@ -1177,7 +923,8 @@ class _StudyRemindersCard extends StatelessWidget {
     final count  = unfinished.length;
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+      padding: const EdgeInsets.fromLTRB(AppSpacing.screenMargin,
+          AppSpacing.sectionGap, AppSpacing.screenMargin, 0),
       child: Material(
         color: Theme.of(context).cardColor,
         borderRadius: BorderRadius.circular(16),
