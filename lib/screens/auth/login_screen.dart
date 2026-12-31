@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/notification_provider.dart';
+import '../../theme/app_tokens.dart';
 import '../../widgets/app_button.dart';
 import '../../widgets/app_text_field.dart';
 import '../home/home_screen.dart';
@@ -42,7 +43,7 @@ class _LoginScreenState extends State<LoginScreen> {
           content: Text(auth.error ?? 'Login failed'),
           backgroundColor: Theme.of(context).colorScheme.error,
           behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          shape: RoundedRectangleBorder(borderRadius: AppRadius.mdAll),
         ),
       );
     }
@@ -56,146 +57,159 @@ class _LoginScreenState extends State<LoginScreen> {
   Widget build(BuildContext context) {
     final auth   = context.watch<AuthProvider>();
     final scheme = Theme.of(context).colorScheme;
+    final text   = context.appText;
+    final muted  = scheme.onSurfaceVariant;
 
     return Scaffold(
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: Form(
-            key: _formKey,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const SizedBox(height: 48),
-                Center(
-                  child: Column(children: [
-                    Container(
-                      width: 80, height: 80,
-                      decoration: BoxDecoration(
-                        color: scheme.primary,
-                        borderRadius: BorderRadius.circular(22),
-                      ),
-                      child: const Icon(Icons.school_rounded, color: Colors.white, size: 44),
-                    ),
-                    const SizedBox(height: 16),
-                    Text('CS Simplified',
-                        style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold,
-                            color: scheme.primary)),
-                    const SizedBox(height: 4),
-                    Text('Your academic learning hub',
-                        style: TextStyle(fontSize: 14, color: Colors.grey[500])),
-                  ]),
-                ),
-                const SizedBox(height: 48),
-                Text('Welcome back',
-                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                        fontWeight: FontWeight.bold)),
-                const SizedBox(height: 4),
-                Text('Sign in to continue',
-                    style: TextStyle(color: Colors.grey[500])),
-                const SizedBox(height: 28),
-                AppTextField(
-                  label: 'Email', controller: _emailCtrl,
-                  prefixIcon: Icons.email_outlined,
-                  keyboardType: TextInputType.emailAddress,
-                  validator: (v) => v!.contains('@') ? null : 'Enter valid email',
-                ),
-                const SizedBox(height: 16),
-                AppTextField(
-                  label: 'Password', controller: _passCtrl,
-                  prefixIcon: Icons.lock_outline,
-                  obscure: !_showPass,
-                  suffix: GestureDetector(
-                    onTap: () => setState(() => _showPass = !_showPass),
-                    child: Icon(_showPass
-                        ? Icons.visibility_off_outlined
-                        : Icons.visibility_outlined,
-                        size: 20, color: Colors.grey[500]),
-                  ),
-                  validator: (v) => v!.length >= 6 ? null : 'Min 6 characters',
-                ),
-                const SizedBox(height: 6),
-
-                // ── Forgot Password ───────────────────────────────────────────
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: TextButton(
-                    onPressed: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                          builder: (_) => const ForgotPasswordScreen()),
-                    ),
-                    style: TextButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 4, vertical: 2),
-                    ),
-                    child: Text(
-                      'Forgot Password?',
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: scheme.primary,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 6),
-
-                // ── Remember Me ──────────────────────────────────────────────
-                Row(
+        child: Center(
+          child: SingleChildScrollView(
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            padding: const EdgeInsets.all(AppSpacing.xl),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 440),
+              child: Form(
+                key: _formKey,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    SizedBox(
-                      width: 24, height: 24,
-                      child: Checkbox(
-                        value: _rememberMe,
-                        onChanged: (v) => setState(() => _rememberMe = v ?? false),
-                        activeColor: scheme.primary,
-                        shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(4)),
-                      ),
+                    const SizedBox(height: AppSpacing.xl),
+                    Center(
+                      child: Column(children: [
+                        Container(
+                          width: 80, height: 80,
+                          decoration: BoxDecoration(
+                            color: scheme.primary,
+                            borderRadius: BorderRadius.circular(22),
+                          ),
+                          child: const Icon(Icons.school_rounded,
+                              color: Colors.white, size: 44),
+                        ),
+                        const SizedBox(height: AppSpacing.lg),
+                        Text('CS Simplified',
+                            style: text.headlineMedium?.copyWith(
+                                color: scheme.primary)),
+                        const SizedBox(height: AppSpacing.xs),
+                        Text('Your academic learning hub',
+                            style: text.bodyMedium?.copyWith(color: muted)),
+                      ]),
                     ),
-                    const SizedBox(width: 10),
-                    GestureDetector(
-                      onTap: () => setState(() => _rememberMe = !_rememberMe),
-                      child: Text('Remember me',
-                          style: TextStyle(fontSize: 14, color: Colors.grey[600])),
+                    const SizedBox(height: AppSpacing.xxl),
+                    Text('Welcome back',
+                        style: text.headlineSmall
+                            ?.copyWith(fontWeight: FontWeight.bold)),
+                    const SizedBox(height: AppSpacing.xs),
+                    Text('Sign in to continue',
+                        style: text.bodyMedium?.copyWith(color: muted)),
+                    const SizedBox(height: AppSpacing.xl),
+                    AppTextField(
+                      label: 'Email', controller: _emailCtrl,
+                      prefixIcon: Icons.email_outlined,
+                      keyboardType: TextInputType.emailAddress,
+                      textInputAction: TextInputAction.next,
+                      validator: (v) => v!.contains('@')
+                          ? null : 'Enter a valid email address',
+                    ),
+                    const SizedBox(height: AppSpacing.lg),
+                    AppTextField(
+                      label: 'Password', controller: _passCtrl,
+                      prefixIcon: Icons.lock_outline,
+                      obscure: !_showPass,
+                      textInputAction: TextInputAction.done,
+                      onFieldSubmitted: (_) {
+                        if (!auth.loading) _login();
+                      },
+                      suffixIcon: IconButton(
+                        tooltip: _showPass ? 'Hide password' : 'Show password',
+                        onPressed: () => setState(() => _showPass = !_showPass),
+                        icon: Icon(_showPass
+                            ? Icons.visibility_off_outlined
+                            : Icons.visibility_outlined,
+                            size: AppSizes.iconMd, color: muted),
+                      ),
+                      validator: (v) => v!.length >= 6
+                          ? null : 'Password must be at least 6 characters',
+                    ),
+
+                    // ── Remember me + Forgot password ─────────────────────
+                    const SizedBox(height: AppSpacing.xs),
+                    Row(children: [
+                      Expanded(
+                        child: InkWell(
+                          onTap: () => setState(() => _rememberMe = !_rememberMe),
+                          borderRadius: AppRadius.smAll,
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(
+                                minHeight: AppSizes.minTouchTarget),
+                            child: Row(children: [
+                              Checkbox(
+                                value: _rememberMe,
+                                onChanged: (v) =>
+                                    setState(() => _rememberMe = v ?? false),
+                                activeColor: scheme.primary,
+                                shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(4)),
+                              ),
+                              Flexible(
+                                child: Text('Remember me',
+                                    style: text.bodyMedium),
+                              ),
+                            ]),
+                          ),
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: () => Navigator.push(context,
+                            MaterialPageRoute(
+                                builder: (_) => const ForgotPasswordScreen())),
+                        style: TextButton.styleFrom(
+                          minimumSize: const Size(48, AppSizes.minTouchTarget),
+                        ),
+                        child: Text('Forgot Password?',
+                            style: text.bodyMedium?.copyWith(
+                                color: scheme.primary,
+                                fontWeight: FontWeight.w600)),
+                      ),
+                    ]),
+
+                    const SizedBox(height: AppSpacing.lg),
+                    AppButton(label: 'Sign In', loading: auth.loading,
+                        onTap: _login, icon: Icons.login_rounded),
+                    const SizedBox(height: AppSpacing.md),
+
+                    // ── Guest mode ────────────────────────────────────────
+                    AppButton(
+                      label: 'Continue as Guest',
+                      outlined: true,
+                      icon: Icons.explore_outlined,
+                      onTap: _continueAsGuest,
+                    ),
+
+                    const SizedBox(height: AppSpacing.lg),
+                    Wrap(
+                      alignment: WrapAlignment.center,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text("Don't have an account?",
+                            style: text.bodyMedium?.copyWith(color: muted)),
+                        TextButton(
+                          onPressed: () => Navigator.push(context,
+                              MaterialPageRoute(
+                                  builder: (_) => const RegisterScreen())),
+                          style: TextButton.styleFrom(
+                            minimumSize:
+                                const Size(48, AppSizes.minTouchTarget),
+                          ),
+                          child: Text('Sign Up',
+                              style: text.bodyMedium?.copyWith(
+                                  color: scheme.primary,
+                                  fontWeight: FontWeight.w700)),
+                        ),
+                      ],
                     ),
                   ],
                 ),
-
-                const SizedBox(height: 24),
-                AppButton(label: 'Sign In', loading: auth.loading,
-                    onTap: _login, icon: Icons.login_rounded),
-                const SizedBox(height: 14),
-
-                // ── Guest Mode ───────────────────────────────────────────────
-                SizedBox(
-                  width: double.infinity,
-                  child: OutlinedButton.icon(
-                    onPressed: _continueAsGuest,
-                    icon: const Icon(Icons.explore_outlined),
-                    label: const Text('Continue as Guest'),
-                    style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14)),
-                    ),
-                  ),
-                ),
-
-                const SizedBox(height: 20),
-                Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                  Text("Don't have an account? ",
-                      style: TextStyle(color: Colors.grey[500])),
-                  GestureDetector(
-                    onTap: () => Navigator.push(context,
-                        MaterialPageRoute(builder: (_) => const RegisterScreen())),
-                    child: Text('Sign Up',
-                        style: TextStyle(color: scheme.primary,
-                            fontWeight: FontWeight.w600)),
-                  ),
-                ]),
-              ],
+              ),
             ),
           ),
         ),

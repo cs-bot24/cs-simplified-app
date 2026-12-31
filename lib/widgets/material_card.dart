@@ -28,6 +28,12 @@ class MaterialCard extends StatelessWidget {
   const MaterialCard.vertical({super.key, required this.material})
       : _variant = _Variant.vertical;
 
+  /// Opens [material] the same way tapping a card does (PDF viewer, or the
+  /// device app for Office files). Public so other screens (for example the
+  /// Home "Continue Learning" card) open materials identically.
+  static Future<void> open(BuildContext context, MaterialModel material) =>
+      MaterialCard.vertical(material: material)._open(context);
+
   Future<void> _open(BuildContext context) async {
     if (material.isPdf) {
       Navigator.push(context, MaterialPageRoute(

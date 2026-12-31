@@ -1,9 +1,13 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/theme_provider.dart';
 import '../../providers/notification_provider.dart';
 import '../../providers/ai_provider.dart';
+import '../../providers/offline_provider.dart';
+import '../offline/offline_screen.dart';
+import '../offline/storage_management_screen.dart';
 import '../auth/login_screen.dart';
 import '../notifications/notifications_screen.dart';
 import '../contact/contact_screen.dart';
@@ -19,309 +23,345 @@ import '../../core/api_client.dart';
 import '../../core/version_check.dart';
 import '../../core/constants.dart';
 import '../../widgets/requires_internet_view.dart';
+import '../../theme/app_tokens.dart';
+import '../../widgets/app_card.dart';
 
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final auth   = context.watch<AuthProvider>();
-    final theme  = context.watch<ThemeProvider>();
-    final scheme = Theme.of(context).colorScheme;
+    final auth     = context.watch<AuthProvider>();
+    final theme    = context.watch<ThemeProvider>();
+    final live     = context.watch<AiProvider>().entitlements.subscriptionsLive;
+    final loggedIn = auth.isLoggedIn;
+    final showSubscription = loggedIn && !auth.isAdmin && live;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Profile')),
       body: SingleChildScrollView(
         child: Column(children: [
-          // Header
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.fromLTRB(20, 28, 20, 28),
-            color: scheme.primary,
-            child: Column(children: [
-              Container(
-                width: 80, height: 80,
-                decoration: BoxDecoration(
-                  color: Colors.white24,
-                  borderRadius: BorderRadius.circular(22),
-                ),
-                child: const Icon(Icons.person_rounded, color: Colors.white, size: 44),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                auth.isLoggedIn ? auth.user!.fullName : 'Guest',
-                style: const TextStyle(color: Colors.white, fontSize: 20,
-                    fontWeight: FontWeight.bold),
-              ),
-              if (auth.isLoggedIn) ...[
-                const SizedBox(height: 4),
-                Text(auth.user!.email,
-                    style: const TextStyle(color: Colors.white70, fontSize: 13)),
-                const SizedBox(height: 8),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
-                  decoration: BoxDecoration(
-                    color: auth.isAdmin
-                        ? Colors.orange.withOpacity(0.3)
-                        : Colors.white24,
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Text(
-                    auth.isAdmin ? '🔧 Admin' : '🎓 Student',
-                    style: const TextStyle(color: Colors.white, fontSize: 13),
-                  ),
-                ),
-              ],
-            ]),
-          ),
+          _ProfileHeader(auth: auth),
+          Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 640),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(AppSpacing.screenMargin,
+                    AppSpacing.sm, AppSpacing.screenMargin, AppSpacing.xxl),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
 
-          const SizedBox(height: 16),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Column(children: [
-
-              // Theme section
-              _SectionHeader(title: 'Appearance'),
-              const SizedBox(height: 10),
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text('Theme', style: TextStyle(
-                          fontWeight: FontWeight.w600, fontSize: 15)),
-                      const SizedBox(height: 14),
-                      Row(children: [
-                        _ThemeOption(
-                          emoji: '☀️', label: 'Light',
-                          selected: theme.mode == ThemeMode.light,
-                          onTap: () => theme.setTheme(ThemeMode.light),
+                    // ── Account ───────────────────────────────────────────
+                    _Section(
+                      icon: Icons.person_outline_rounded,
+                      title: 'Account',
+                      children: [
+                        Consumer<NotificationProvider>(
+                          builder: (_, notifs, __) => _MenuItem(
+                            icon: Icons.notifications_outlined,
+                            title: 'Notifications',
+                            subtitle: notifs.unreadCount > 0
+                                ? '${notifs.unreadCount} unread'
+                                : 'Stay up to date',
+                            badge: notifs.unreadCount > 0
+                                ? notifs.unreadCount : null,
+                            onTap: () => Navigator.push(context,
+                                MaterialPageRoute(builder: (_) =>
+                                    const NotificationsScreen())),
+                          ),
                         ),
-                        const SizedBox(width: 10),
-                        _ThemeOption(
-                          emoji: '🌙', label: 'Dark',
-                          selected: theme.mode == ThemeMode.dark,
-                          onTap: () => theme.setTheme(ThemeMode.dark),
-                        ),
-                        const SizedBox(width: 10),
-                        _ThemeOption(
-                          emoji: '📱', label: 'System',
-                          selected: theme.mode == ThemeMode.system,
-                          onTap: () => theme.setTheme(ThemeMode.system),
-                        ),
-                      ]),
-                    ],
-                  ),
-                ),
-              ),
+                        if (!loggedIn)
+                          _MenuItem(
+                            icon: Icons.login_rounded,
+                            title: 'Sign In',
+                            subtitle: 'Access your saved materials',
+                            onTap: () => Navigator.push(context,
+                                MaterialPageRoute(
+                                    builder: (_) => const LoginScreen())),
+                          ),
+                      ],
+                    ),
 
-              const SizedBox(height: 16),
-              _SectionHeader(title: 'Account'),
-              const SizedBox(height: 10),
-
-              // ── Pro subscription banner ──────────────────────────────────
-              if (auth.isLoggedIn && !auth.isAdmin)
-                _ProBannerTile(),
-              const SizedBox(height: 8),
-
-              // Notifications (with unread badge)
-              Consumer<NotificationProvider>(
-                builder: (_, notifs, __) => _MenuItem(
-                  icon: Icons.notifications_outlined,
-                  title: 'Notifications',
-                  subtitle: notifs.unreadCount > 0
-                      ? '${notifs.unreadCount} unread'
-                      : 'Stay up to date',
-                  badge: notifs.unreadCount > 0 ? notifs.unreadCount : null,
-                  onTap: () => Navigator.push(context,
-                      MaterialPageRoute(builder: (_) => const NotificationsScreen())),
-                ),
-              ),
-              const SizedBox(height: 8),
-
-              if (!auth.isLoggedIn)
-                _MenuItem(
-                  icon: Icons.login_rounded, title: 'Sign In',
-                  subtitle: 'Access your saved materials',
-                  onTap: () => Navigator.push(context,
-                      MaterialPageRoute(builder: (_) => const LoginScreen())),
-                )
-              else
-                _MenuItem(
-                  icon: Icons.logout_rounded, title: 'Sign Out',
-                  subtitle: 'Log out of your account',
-                  color: Colors.red,
-                  onTap: () async {
-                    final ok = await showDialog<bool>(
-                      context: context,
-                      builder: (_) => AlertDialog(
-                        title: const Text('Sign Out'),
-                        content: const Text('Are you sure you want to sign out?'),
-                        actions: [
-                          TextButton(onPressed: () => Navigator.pop(context, false),
-                              child: const Text('Cancel')),
-                          TextButton(onPressed: () => Navigator.pop(context, true),
-                              child: const Text('Sign Out',
-                                  style: TextStyle(color: Colors.red))),
+                    // ── Downloads (hidden on web: no local storage) ───────
+                    if (!kIsWeb)
+                      _Section(
+                        icon: Icons.download_for_offline_outlined,
+                        title: 'Downloads',
+                        children: [
+                          Consumer<OfflineProvider>(
+                            builder: (_, off, __) => Column(children: [
+                              _MenuItem(
+                                icon: Icons.download_done_rounded,
+                                title: 'Offline Materials',
+                                subtitle: off.count == 0
+                                    ? 'Materials you download appear here'
+                                    : '${off.count} downloaded · ${off.totalStorageUsed} used',
+                                onTap: () => Navigator.push(context,
+                                    MaterialPageRoute(builder: (_) =>
+                                        const OfflineScreen())),
+                              ),
+                              _MenuItem(
+                                icon: Icons.storage_outlined,
+                                title: 'Storage & Downloads',
+                                subtitle: 'See space used, clear or manage downloads',
+                                onTap: () => Navigator.push(context,
+                                    MaterialPageRoute(builder: (_) =>
+                                        const StorageManagementScreen())),
+                              ),
+                            ]),
+                          ),
                         ],
                       ),
-                    );
-                    if (ok == true && context.mounted)
-                      await context.read<AuthProvider>().logout();
-                  },
-                ),
 
-              // ── Delete Account (students only) ───────────────────────────────
-              if (auth.isLoggedIn && !auth.isAdmin) ...[
-                const SizedBox(height: 8),
-                const _DeleteAccountTile(),
-              ],
-
-              const SizedBox(height: 16),
-              _SectionHeader(title: 'Progress'),
-              _MenuItem(
-                icon: Icons.auto_awesome_rounded,
-                title: 'AI Tutor',
-                subtitle: 'Ask academic questions, get instant explanations',
-                color: const Color(0xFF1A3C6E),
-                onTap: () => requireInternet(context,
-                    featureName: 'AI Tutor',
-                    onProceed: () => Navigator.push(context, MaterialPageRoute(
-                        builder: (_) => const AiTutorScreen()))),
-              ),
-              _MenuItem(
-                icon: Icons.emoji_events_rounded,
-                title: 'Study Champions',
-                subtitle: 'View leaderboard and your rank',
-                color: Colors.amber,
-                onTap: () => requireInternet(context,
-                    featureName: 'Study Champions',
-                    onProceed: () => Navigator.push(context, MaterialPageRoute(
-                        builder: (_) => const StudyChampionsScreen()))),
-              ),
-              _MenuItem(
-                icon: Icons.military_tech_rounded,
-                title: 'Achievements',
-                subtitle: 'View your badges and milestones',
-                color: Colors.purple,
-                onTap: () => requireInternet(context,
-                    featureName: 'Achievements',
-                    onProceed: () => Navigator.push(context, MaterialPageRoute(
-                        builder: (_) => const AchievementsScreen()))),
-              ),
-              _MenuItem(
-                icon: Icons.share_rounded,
-                title: 'Share Progress',
-                subtitle: 'Share your streak, rank or achievements',
-                color: Colors.teal,
-                onTap: () => Navigator.push(context, MaterialPageRoute(
-                    builder: (_) => const ShareProgressScreen())),
-              ),
-              const SizedBox(height: 16),
-              _SectionHeader(title: 'Support'),
-              const SizedBox(height: 10),
-              _MenuItem(
-                icon: Icons.quiz_outlined,
-                title: 'FAQ',
-                subtitle: 'Find quick answers to common questions',
-                onTap: () => Navigator.push(context,
-                    MaterialPageRoute(builder: (_) => const FaqScreen())),
-              ),
-              const SizedBox(height: 8),
-              _MenuItem(
-                icon: Icons.add_comment_outlined,
-                title: 'Request a Material',
-                subtitle: 'Ask for a specific past question or note',
-                onTap: () => requireInternet(context,
-                    featureName: 'Request a Material',
-                    onProceed: () => Navigator.push(context,
-                        MaterialPageRoute(
-                            builder: (_) => const RequestMaterialScreen()))),
-              ),
-              const SizedBox(height: 8),
-              _MenuItem(
-                icon: Icons.contact_support_outlined,
-                title: 'Contact Admin',
-                subtitle: 'Report issues or ask questions',
-                onTap: () => Navigator.push(context,
-                    MaterialPageRoute(builder: (_) => const ContactScreen())),
-              ),
-              const SizedBox(height: 8),
-              _MenuItem(
-                icon: Icons.rate_review_outlined,
-                title: 'Give Feedback',
-                subtitle: 'Rate the app, suggest features',
-                onTap: () => Navigator.push(context,
-                    MaterialPageRoute(builder: (_) => const FeedbackScreen())),
-              ),
-
-              const SizedBox(height: 16),
-              _SectionHeader(title: 'About'),
-              const SizedBox(height: 10),
-
-              _MenuItem(
-                icon: Icons.system_update_rounded,
-                title: 'Check for Updates',
-                subtitle: 'Current version: ${AppConstants.appVersion}',
-                onTap: () async {
-                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-                    content: Row(children: [
-                      SizedBox(width: 18, height: 18,
-                          child: CircularProgressIndicator(
-                              strokeWidth: 2, color: Colors.white)),
-                      SizedBox(width: 12),
-                      Text('Checking for updates...'),
-                    ]),
-                    duration: Duration(seconds: 3),
-                    behavior: SnackBarBehavior.floating,
-                  ));
-                  await VersionCheck.check(context, showNoUpdate: true);
-                },
-              ),
-              const SizedBox(height: 10),
-
-              _MenuItem(
-                icon: Icons.info_outline_rounded,
-                title: 'About CS Simplified',
-                subtitle: 'Academic learning platform v${AppConstants.appVersion}',
-                onTap: () => showAboutDialog(
-                  context: context,
-                  applicationName: 'CS Simplified',
-                  applicationVersion: AppConstants.appVersion,
-                  applicationLegalese: 'Your academic learning hub for CS students.',
-                ),
-              ),
-              const SizedBox(height: 10),
-              _MenuItem(
-                icon: Icons.help_outline_rounded,
-                title: 'How to Use',
-                subtitle: 'Browse → Course → Download PDF',
-                onTap: () => showDialog(
-                  context: context,
-                  builder: (_) => AlertDialog(
-                    title: const Text('How to Use'),
-                    content: const Text(
-                      '1. Select your level (200L, 300L, 400L)\n'
-                      '2. Choose a semester\n'
-                      '3. Select a course\n'
-                      '4. Filter by category\n'
-                      '5. Tap a material to open the PDF\n'
-                      '6. Bookmark your favourite materials',
+                    // ── Appearance ────────────────────────────────────────
+                    _Section(
+                      icon: Icons.palette_outlined,
+                      title: 'Appearance',
+                      children: [
+                        AppCard(
+                          margin: const EdgeInsets.only(bottom: AppSpacing.sm),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text('Theme',
+                                  style: context.appText.titleSmall?.copyWith(
+                                      fontWeight: FontWeight.w600)),
+                              const SizedBox(height: AppSpacing.md),
+                              Row(children: [
+                                _ThemeOption(
+                                  icon: Icons.light_mode_outlined, label: 'Light',
+                                  selected: theme.mode == ThemeMode.light,
+                                  onTap: () => theme.setTheme(ThemeMode.light),
+                                ),
+                                const SizedBox(width: AppSpacing.sm + 2),
+                                _ThemeOption(
+                                  icon: Icons.dark_mode_outlined, label: 'Dark',
+                                  selected: theme.mode == ThemeMode.dark,
+                                  onTap: () => theme.setTheme(ThemeMode.dark),
+                                ),
+                                const SizedBox(width: AppSpacing.sm + 2),
+                                _ThemeOption(
+                                  icon: Icons.brightness_auto_outlined,
+                                  label: 'System',
+                                  selected: theme.mode == ThemeMode.system,
+                                  onTap: () => theme.setTheme(ThemeMode.system),
+                                ),
+                              ]),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
-                    actions: [
-                      TextButton(onPressed: () => Navigator.pop(context),
-                          child: const Text('Got it')),
-                    ],
-                  ),
+
+                    // ── Subscription ──────────────────────────────────────
+                    if (showSubscription)
+                      _Section(
+                        icon: Icons.workspace_premium_outlined,
+                        title: 'Subscription',
+                        children: const [_ProBannerTile()],
+                      ),
+
+                    // ── Progress ──────────────────────────────────────────
+                    _Section(
+                      icon: Icons.insights_outlined,
+                      title: 'Progress',
+                      children: [
+                        _MenuItem(
+                          icon: Icons.auto_awesome_rounded,
+                          title: 'AI Tutor',
+                          subtitle: 'Ask academic questions, get instant explanations',
+                          onTap: () => requireInternet(context,
+                              featureName: 'AI Tutor',
+                              onProceed: () => Navigator.push(context,
+                                  MaterialPageRoute(builder: (_) =>
+                                      const AiTutorScreen()))),
+                        ),
+                        _MenuItem(
+                          icon: Icons.emoji_events_outlined,
+                          title: 'Study Champions',
+                          subtitle: 'View leaderboard and your rank',
+                          onTap: () => requireInternet(context,
+                              featureName: 'Study Champions',
+                              onProceed: () => Navigator.push(context,
+                                  MaterialPageRoute(builder: (_) =>
+                                      const StudyChampionsScreen()))),
+                        ),
+                        _MenuItem(
+                          icon: Icons.military_tech_outlined,
+                          title: 'Achievements',
+                          subtitle: 'View your badges and milestones',
+                          onTap: () => requireInternet(context,
+                              featureName: 'Achievements',
+                              onProceed: () => Navigator.push(context,
+                                  MaterialPageRoute(builder: (_) =>
+                                      const AchievementsScreen()))),
+                        ),
+                        _MenuItem(
+                          icon: Icons.share_outlined,
+                          title: 'Share Progress',
+                          subtitle: 'Share your streak, rank or achievements',
+                          onTap: () => Navigator.push(context,
+                              MaterialPageRoute(builder: (_) =>
+                                  const ShareProgressScreen())),
+                        ),
+                      ],
+                    ),
+
+                    // ── Support ───────────────────────────────────────────
+                    _Section(
+                      icon: Icons.support_agent_outlined,
+                      title: 'Support',
+                      children: [
+                        _MenuItem(
+                          icon: Icons.help_outline_rounded,
+                          title: 'How to Use',
+                          subtitle: 'Browse → Course → Download PDF',
+                          onTap: () => showDialog(
+                            context: context,
+                            builder: (_) => AlertDialog(
+                              title: const Text('How to Use'),
+                              content: const Text(
+                                '1. Select your level (200L, 300L, 400L)\n'
+                                '2. Choose a semester\n'
+                                '3. Select a course\n'
+                                '4. Filter by category\n'
+                                '5. Tap a material to open the PDF\n'
+                                '6. Bookmark your favourite materials',
+                              ),
+                              actions: [
+                                TextButton(
+                                    onPressed: () => Navigator.pop(context),
+                                    child: const Text('Got it')),
+                              ],
+                            ),
+                          ),
+                        ),
+                        _MenuItem(
+                          icon: Icons.quiz_outlined,
+                          title: 'FAQ',
+                          subtitle: 'Find quick answers to common questions',
+                          onTap: () => Navigator.push(context,
+                              MaterialPageRoute(
+                                  builder: (_) => const FaqScreen())),
+                        ),
+                        _MenuItem(
+                          icon: Icons.add_comment_outlined,
+                          title: 'Request a Material',
+                          subtitle: 'Ask for a specific past question or note',
+                          onTap: () => requireInternet(context,
+                              featureName: 'Request a Material',
+                              onProceed: () => Navigator.push(context,
+                                  MaterialPageRoute(builder: (_) =>
+                                      const RequestMaterialScreen()))),
+                        ),
+                        _MenuItem(
+                          icon: Icons.contact_support_outlined,
+                          title: 'Contact Admin',
+                          subtitle: 'Report issues or ask questions',
+                          onTap: () => Navigator.push(context,
+                              MaterialPageRoute(
+                                  builder: (_) => const ContactScreen())),
+                        ),
+                        _MenuItem(
+                          icon: Icons.rate_review_outlined,
+                          title: 'Give Feedback',
+                          subtitle: 'Rate the app, suggest features',
+                          onTap: () => Navigator.push(context,
+                              MaterialPageRoute(
+                                  builder: (_) => const FeedbackScreen())),
+                        ),
+                      ],
+                    ),
+
+                    // ── About ─────────────────────────────────────────────
+                    _Section(
+                      icon: Icons.info_outline_rounded,
+                      title: 'About',
+                      children: [
+                        _MenuItem(
+                          icon: Icons.system_update_rounded,
+                          title: 'Check for Updates',
+                          subtitle: 'Current version: ${AppConstants.appVersion}',
+                          onTap: () async {
+                            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                              content: Row(children: [
+                                SizedBox(width: 18, height: 18,
+                                    child: CircularProgressIndicator(
+                                        strokeWidth: 2, color: Colors.white)),
+                                SizedBox(width: 12),
+                                Text('Checking for updates...'),
+                              ]),
+                              duration: Duration(seconds: 3),
+                              behavior: SnackBarBehavior.floating,
+                            ));
+                            await VersionCheck.check(context, showNoUpdate: true);
+                          },
+                        ),
+                        _MenuItem(
+                          icon: Icons.info_outline_rounded,
+                          title: 'About CS Simplified',
+                          subtitle: 'Academic learning platform v${AppConstants.appVersion}',
+                          onTap: () => showAboutDialog(
+                            context: context,
+                            applicationName: 'CS Simplified',
+                            applicationVersion: AppConstants.appVersion,
+                            applicationLegalese:
+                                'Your academic learning hub for CS students.',
+                          ),
+                        ),
+                      ],
+                    ),
+
+                    // ── Account Security ──────────────────────────────────
+                    if (loggedIn)
+                      _Section(
+                        icon: Icons.shield_outlined,
+                        title: 'Account Security',
+                        children: [
+                          _MenuItem(
+                            icon: Icons.logout_rounded,
+                            title: 'Sign Out',
+                            subtitle: 'Log out of your account',
+                            color: context.semantic.errorText,
+                            onTap: () async {
+                              final ok = await showDialog<bool>(
+                                context: context,
+                                builder: (ctx) => AlertDialog(
+                                  title: const Text('Sign Out'),
+                                  content: const Text(
+                                      'Are you sure you want to sign out?'),
+                                  actions: [
+                                    TextButton(
+                                        onPressed: () => Navigator.pop(ctx, false),
+                                        child: const Text('Cancel')),
+                                    TextButton(
+                                        onPressed: () => Navigator.pop(ctx, true),
+                                        child: Text('Sign Out',
+                                            style: TextStyle(
+                                                color: ctx.semantic.errorText))),
+                                  ],
+                                ),
+                              );
+                              if (ok == true && context.mounted) {
+                                await context.read<AuthProvider>().logout();
+                              }
+                            },
+                          ),
+                          if (!auth.isAdmin) const _DeleteAccountTile(),
+                        ],
+                      ),
+
+                    const SizedBox(height: AppSpacing.xl),
+                    Center(
+                      child: Text('CS Simplified v${AppConstants.appVersion}',
+                          style: context.appText.labelMedium?.copyWith(
+                              color: context.colors.onSurfaceVariant)),
+                    ),
+                  ],
                 ),
               ),
-
-              const SizedBox(height: 32),
-              Text('CS Simplified v${AppConstants.appVersion}',
-                  style: TextStyle(fontSize: 12, color: Colors.grey[400])),
-              const SizedBox(height: 24),
-            ]),
+            ),
           ),
         ]),
       ),
@@ -329,48 +369,146 @@ class ProfileScreen extends StatelessWidget {
   }
 }
 
-class _SectionHeader extends StatelessWidget {
-  final String title;
-  const _SectionHeader({required this.title});
+// ── Header: avatar, name, email, role ─────────────────────────────────────────
+
+class _ProfileHeader extends StatelessWidget {
+  final AuthProvider auth;
+  const _ProfileHeader({required this.auth});
+
   @override
-  Widget build(BuildContext context) => Align(
-    alignment: Alignment.centerLeft,
-    child: Text(title, style: TextStyle(
-        fontSize: 13, fontWeight: FontWeight.w600,
-        color: Colors.grey[500], letterSpacing: 0.5)),
-  );
+  Widget build(BuildContext context) {
+    final text = context.appText;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(
+          AppSpacing.xl, AppSpacing.xl, AppSpacing.xl, AppSpacing.xl),
+      color: context.colors.primary,
+      child: Column(children: [
+        Container(
+          width: 72, height: 72,
+          decoration: BoxDecoration(
+            color: Colors.white24,
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: const Icon(Icons.person_rounded, color: Colors.white, size: 40),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        Text(
+          auth.isLoggedIn ? auth.user!.fullName : 'Guest',
+          textAlign: TextAlign.center,
+          style: text.titleLarge?.copyWith(color: Colors.white, fontSize: 20),
+        ),
+        if (auth.isLoggedIn) ...[
+          const SizedBox(height: AppSpacing.xs),
+          Text(auth.user!.email,
+              textAlign: TextAlign.center,
+              style: text.bodyMedium?.copyWith(color: Colors.white70)),
+          const SizedBox(height: AppSpacing.sm),
+          Container(
+            padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.md + 2, vertical: 5),
+            decoration: BoxDecoration(
+              color: Colors.white24,
+              borderRadius: AppRadius.pillAll,
+            ),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Icon(auth.isAdmin
+                      ? Icons.admin_panel_settings_outlined
+                      : Icons.school_outlined,
+                  size: AppSizes.iconSm, color: Colors.white),
+              const SizedBox(width: 6),
+              Text(auth.isAdmin ? 'Admin' : 'Student',
+                  style: text.labelLarge?.copyWith(color: Colors.white)),
+            ]),
+          ),
+        ] else
+          Padding(
+            padding: const EdgeInsets.only(top: AppSpacing.xs),
+            child: Text('Sign in to save materials and track progress',
+                textAlign: TextAlign.center,
+                style: text.bodyMedium?.copyWith(color: Colors.white70)),
+          ),
+      ]),
+    );
+  }
+}
+
+// ── Section: icon + heading, then its rows ────────────────────────────────────
+
+class _Section extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final List<Widget> children;
+  const _Section({required this.icon, required this.title, required this.children});
+
+  @override
+  Widget build(BuildContext context) {
+    final muted = context.colors.onSurfaceVariant;
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpacing.xl),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Semantics(
+            header: true,
+            child: Row(children: [
+              Icon(icon, size: AppSizes.iconMd - 2, color: muted),
+              const SizedBox(width: AppSpacing.sm),
+              Text(title,
+                  style: context.appText.labelLarge?.copyWith(
+                      color: muted, fontWeight: FontWeight.w700,
+                      letterSpacing: 0.4)),
+            ]),
+          ),
+          const SizedBox(height: AppSpacing.sm + 2),
+          ...children,
+        ],
+      ),
+    );
+  }
 }
 
 class _ThemeOption extends StatelessWidget {
-  final String emoji, label;
+  final IconData icon;
+  final String label;
   final bool selected;
   final VoidCallback onTap;
-  const _ThemeOption({required this.emoji, required this.label,
+  const _ThemeOption({required this.icon, required this.label,
       required this.selected, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final primary = context.colors.primary;
+    final fg = selected ? primary : context.colors.onSurfaceVariant;
     return Expanded(
-      child: GestureDetector(
-        onTap: onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          padding: const EdgeInsets.symmetric(vertical: 12),
-          decoration: BoxDecoration(
-            color: selected ? scheme.primary : Theme.of(context).scaffoldBackgroundColor,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(
-              color: selected ? scheme.primary : Colors.grey.withOpacity(0.2),
+      child: Semantics(
+        button: true,
+        selected: selected,
+        label: '$label theme',
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: AppRadius.mdAll,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 200),
+            padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
+            decoration: BoxDecoration(
+              color: selected ? primary.withOpacity(0.12) : Colors.transparent,
+              borderRadius: AppRadius.mdAll,
+              border: Border.all(
+                color: selected ? primary : Colors.grey.withOpacity(0.3),
+                width: selected ? 1.5 : 1,
+              ),
             ),
+            child: Column(children: [
+              Icon(selected ? Icons.check_circle_rounded : icon,
+                  size: AppSizes.iconLg, color: fg),
+              const SizedBox(height: AppSpacing.xs),
+              Text(label,
+                  style: context.appText.labelMedium?.copyWith(
+                      color: fg,
+                      fontWeight: selected ? FontWeight.w700 : FontWeight.w500)),
+            ]),
           ),
-          child: Column(children: [
-            Text(emoji, style: const TextStyle(fontSize: 22)),
-            const SizedBox(height: 4),
-            Text(label, style: TextStyle(
-                fontSize: 12, fontWeight: FontWeight.w600,
-                color: selected ? Colors.white : null)),
-          ]),
         ),
       ),
     );
@@ -388,29 +526,31 @@ class _MenuItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = color ?? Theme.of(context).colorScheme.primary;
-    return Card(
-      margin: const EdgeInsets.only(bottom: 8),
+    final c = color ?? context.colors.primary;
+    final sem = context.semantic;
+    return AppCard(
+      margin: const EdgeInsets.only(bottom: AppSpacing.sm),
+      padding: EdgeInsets.zero,
       child: ListTile(
         leading: Container(
           width: 40, height: 40,
           decoration: BoxDecoration(
             color: c.withOpacity(0.1),
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: AppRadius.mdAll,
           ),
-          child: Icon(icon, color: c, size: 20),
+          child: Icon(icon, color: c, size: AppSizes.iconMd),
         ),
         title: Text(title, style: TextStyle(
             fontWeight: FontWeight.w600,
             color: color)),
-        subtitle: Text(subtitle, style: TextStyle(
-            fontSize: 12, color: Colors.grey[500])),
+        subtitle: Text(subtitle, style: context.appText.bodySmall?.copyWith(
+            color: context.colors.onSurfaceVariant)),
         trailing: Row(mainAxisSize: MainAxisSize.min, children: [
           if (badge != null)
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
               decoration: BoxDecoration(
-                color: Colors.red,
+                color: sem.error,
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Text('$badge',
@@ -418,7 +558,8 @@ class _MenuItem extends StatelessWidget {
                       fontSize: 11, fontWeight: FontWeight.bold)),
             ),
           if (badge != null) const SizedBox(width: 6),
-          Icon(Icons.arrow_forward_ios_rounded, size: 14, color: Colors.grey[400]),
+          Icon(Icons.chevron_right_rounded,
+              color: context.colors.onSurfaceVariant),
         ]),
         onTap: onTap,
       ),
@@ -542,14 +683,15 @@ class _DeleteAccountTileState extends State<_DeleteAccountTile> {
     } on ApiException catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text('Error: ${e.message}'),
+        content: Text(e.message),
         backgroundColor: Colors.red,
         behavior: SnackBarBehavior.floating,
       ));
-    } catch (e) {
+    } catch (_) {
+      // Never show raw exception text to the user.
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text('Unexpected error: $e'),
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('Something went wrong. Please check your connection and try again.'),
         backgroundColor: Colors.red,
         behavior: SnackBarBehavior.floating,
       ));
@@ -560,12 +702,10 @@ class _DeleteAccountTileState extends State<_DeleteAccountTile> {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      margin: const EdgeInsets.only(bottom: 8),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: Colors.red.withOpacity(0.3)),
-      ),
+    return AppCard(
+      margin: const EdgeInsets.only(bottom: AppSpacing.sm),
+      padding: EdgeInsets.zero,
+      borderColor: context.semantic.error.withOpacity(0.35),
       child: ListTile(
         leading: Container(
           width: 40, height: 40,
@@ -585,9 +725,10 @@ class _DeleteAccountTileState extends State<_DeleteAccountTile> {
         title: const Text('Delete Account',
             style: TextStyle(fontWeight: FontWeight.w600, color: Colors.red)),
         subtitle: Text('Permanently remove your account',
-            style: TextStyle(fontSize: 12, color: Colors.grey[500])),
-        trailing: Icon(Icons.arrow_forward_ios_rounded,
-            size: 14, color: Colors.red.withOpacity(0.5)),
+            style: context.appText.bodySmall?.copyWith(
+                color: context.colors.onSurfaceVariant)),
+        trailing: Icon(Icons.chevron_right_rounded,
+            color: Colors.red.withOpacity(0.6)),
         onTap: _deleting ? null : _handleDelete,
       ),
     );

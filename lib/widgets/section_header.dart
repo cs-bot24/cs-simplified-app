@@ -1,10 +1,9 @@
 import 'package:flutter/material.dart';
 
-/// A two-part section header used across every home screen section.
-/// Title on the left, optional "See All" action button on the right.
-///
-/// Having this as a shared widget ensures all section headers look
-/// identical — consistent font size, weight, spacing, and tap target.
+import '../theme/app_tokens.dart';
+
+/// A two-part section header: title on the left, optional action on the right
+/// ("See All"). Shared by every section so headings look identical.
 class SectionHeader extends StatelessWidget {
   final String title;
   final String? actionLabel;
@@ -19,25 +18,30 @@ class SectionHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final text = context.appText;
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(
-          title,
-          style: const TextStyle(
-            fontSize: 17,
-            fontWeight: FontWeight.bold,
+        Expanded(
+          child: Semantics(
+            header: true,
+            child: Text(title, style: text.titleLarge, maxLines: 2,
+                overflow: TextOverflow.ellipsis),
           ),
         ),
         if (actionLabel != null && onAction != null)
-          GestureDetector(
+          InkWell(
             onTap: onAction,
-            child: Text(
-              actionLabel!,
-              style: TextStyle(
-                fontSize: 13,
-                color: Theme.of(context).colorScheme.primary,
-                fontWeight: FontWeight.w500,
+            borderRadius: AppRadius.smAll,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.sm, vertical: AppSpacing.sm),
+              child: Text(
+                actionLabel!,
+                style: text.bodySmall?.copyWith(
+                  color: context.colors.primary,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
           ),

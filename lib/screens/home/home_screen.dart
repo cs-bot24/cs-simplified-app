@@ -2,9 +2,11 @@
 //
 // Responsive shell.
 //
-// Mobile (<900px):  current bottom NavigationBar — unchanged.
+// Mobile (<900px):  bottom NavigationBar with five destinations
+//                   (Home, Search, Saved, Planner, Profile; Admin is added
+//                   for admins). Offline Materials moved to Profile > Downloads,
+//                   with a shortcut on the Saved screen.
 // Desktop (≥900px): left NavigationRail replaces bottom nav.
-//                   On web, the Offline tab is hidden (no filesystem).
 //
 // The IndexedStack and all tab screens are identical on both layouts.
 // Only the navigation chrome changes.
@@ -24,7 +26,6 @@ import '../../providers/admin_stats_provider.dart';
 import '../../providers/study_planner_provider.dart';
 import '../../models/level_model.dart';
 import '../../widgets/skeleton_loader.dart';
-import '../../widgets/streak_badge.dart';
 import '../../widgets/material_card.dart';
 import '../../widgets/exam_prep_banner.dart';
 import '../../widgets/section_header.dart';
@@ -46,6 +47,9 @@ import '../groups/study_groups_screen.dart';
 import '../../services/study_groups_api.dart';
 import '../lecturer/ai_lecturer_screen.dart';
 import '../../widgets/requires_internet_view.dart';
+import '../../theme/app_tokens.dart';
+import '../../widgets/app_card.dart';
+import 'home_widgets.dart';
 
 // ── Responsive breakpoint ─────────────────────────────────────────────────────
 // See lib/core/breakpoints.dart (Phase 2, Task 15) — kept as a local alias
@@ -66,34 +70,24 @@ class _HomeScreenState extends State<HomeScreen> {
   final _homeTab     = const _HomeTab();
   final _searchTab   = const SearchScreen();
   final _bookmarkTab = const BookmarksScreen();
-  final _offlineTab  = const OfflineScreen();
   final _plannerTab  = const StudyPlannerScreen();
   final _profileTab  = const ProfileScreen();
   final _adminTab    = const AdminDashboard();
 
-  // On web, the Offline tab is hidden — no local filesystem.
-  // Tab order: Home · Search · Saved · [Offline on mobile] · Planner · [Admin] · Profile
-  List<Widget> _screens(bool isAdmin) {
-    final base = kIsWeb
-        ? [_homeTab, _searchTab, _bookmarkTab, _plannerTab, _profileTab]
-        : [_homeTab, _searchTab, _bookmarkTab, _offlineTab, _plannerTab, _profileTab];
-    if (isAdmin) {
-      final adminPos = kIsWeb ? 4 : 5;
-      return [...base.sublist(0, adminPos), _adminTab, ...base.sublist(adminPos)];
-    }
-    return base;
-  }
+  // Tab order (same on every platform):
+  //   Home · Search · Saved · Planner · [Admin] · Profile
+  // Offline Materials is no longer a tab: it lives in Profile > Downloads and
+  // is also reachable from the Saved screen.
+  List<Widget> _screens(bool isAdmin) => [
+        _homeTab, _searchTab, _bookmarkTab, _plannerTab,
+        if (isAdmin) _adminTab,
+        _profileTab,
+      ];
 
-  int _adminTabIndex(bool isAdmin) {
-    if (!isAdmin) return -1;
-    return kIsWeb ? 4 : 5;
-  }
+  int _adminTabIndex(bool isAdmin) => isAdmin ? 4 : -1;
 
-  // Planner tab index depends on platform and admin status
-  int _plannerTabIndex(bool isAdmin) {
-    if (kIsWeb) return isAdmin ? 5 : 3;
-    return isAdmin ? 6 : 4;
-  }
+  // Planner is always the fourth tab.
+  int _plannerTabIndex(bool isAdmin) => 3;
 
   bool _statsFetched = false;
 
@@ -196,11 +190,6 @@ class _HomeScreenState extends State<HomeScreen> {
           icon: Icon(Icons.bookmark_outline),
           selectedIcon: Icon(Icons.bookmark_rounded),
           label: 'Saved'),
-      if (!kIsWeb)
-        const NavigationDestination(
-            icon: Icon(Icons.download_for_offline_outlined),
-            selectedIcon: Icon(Icons.download_for_offline_rounded),
-            label: 'Offline'),
       NavigationDestination(
           icon: _PlannerNavIcon(
               icon: Icons.calendar_today_outlined, badge: plannerBadge),
@@ -508,15 +497,96 @@ class _HomeTabState extends State<_HomeTab> with WidgetsBindingObserver {
     final name     = auth.user?.fullName.split(' ').first ?? 'Student';
     final isDesktop = MediaQuery.of(context).size.width >= _kDesktopBreakpoint;
 
+    final data = home.data;
+    final tools = <HomeToolData>[
+      HomeToolData(
+        icon: Icons.auto_awesome_rounded,
+        title: 'AI Tutor',
+        description: 'Ask questions and get clear explanations',
+        badge: 'PRO',
+        onTap: () => requireInternet(context,
+            featureName: 'AI Tutor',
+            onProceed: () => Navigator.push(context,
+                MaterialPageRoute(builder: (_) => const AiTutorScreen()))),
+      ),
+      HomeToolData(
+        icon: Icons.school_rounded,
+        title: 'AI Lecturer',
+        description: 'Learn any topic step by step',
+        onTap: () => requireInternet(context,
+            featureName: 'AI Lecturer',
+            onProceed: () => Navigator.push(context,
+                MaterialPageRoute(builder: (_) => const AiLecturerScreen()))),
+      ),
+      HomeToolData(
+        icon: Icons.calendar_today_rounded,
+        title: 'Study Planner',
+        description: 'Plan sessions and get reminders',
+        badge: 'PRO',
+        onTap: () => Navigator.push(context,
+            MaterialPageRoute(builder: (_) => const StudyPlannerScreen())),
+      ),
+      HomeToolData(
+        icon: Icons.groups_rounded,
+        title: 'Study Groups',
+        description: 'Chat and study together',
+        badge: _groupUnread > 0
+            ? (_groupUnread > 99 ? '99+ new' : '$_groupUnread new')
+            : 'NEW',
+        badgeHot: _groupUnread > 0,
+        onTap: () => requireInternet(context,
+            featureName: 'Study Groups',
+            onProceed: () => Navigator.push(context,
+                    MaterialPageRoute(builder: (_) => const StudyGroupsScreen()))
+                .then((_) => _loadGroupUnread())),
+      ),
+      HomeToolData(
+        icon: Icons.bookmark_outline_rounded,
+        title: 'Saved Materials',
+        description: 'Your bookmarked materials',
+        onTap: () {
+          final shell = context.findAncestorStateOfType<_HomeScreenState>();
+          shell?.setState(() => shell._index = 2);
+        },
+      ),
+      HomeToolData(
+        icon: Icons.add_comment_outlined,
+        title: 'Request Material',
+        description: 'Ask for a past question or note',
+        onTap: () => requireInternet(context,
+            featureName: 'Request Material',
+            onProceed: () => Navigator.push(context,
+                MaterialPageRoute(
+                    builder: (_) => const RequestMaterialScreen()))),
+      ),
+    ];
+
+    Widget section(String title, Widget child,
+            {double top = AppSpacing.sectionGap}) =>
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(
+                AppSpacing.screenMargin, top, AppSpacing.screenMargin, 0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SectionHeader(title: title),
+                const SizedBox(height: AppSpacing.sm),
+                child,
+              ],
+            ),
+          ),
+        );
+
     final content = Scaffold(
       body: RefreshIndicator(
         onRefresh: _onRefresh,
         child: CustomScrollView(
           slivers: [
 
-            // ── 1. Hero header ──────────────────────────────────────────────
+            // A. Header: greeting, branding, notifications
             SliverToBoxAdapter(
-              child: _buildHeader(context, scheme, name, home, isDesktop),
+              child: _buildHeader(context, scheme, name, isDesktop),
             ),
 
             if (home.loading && home.data == null)
@@ -528,218 +598,68 @@ class _HomeTabState extends State<_HomeTab> with WidgetsBindingObserver {
                     message: 'Showing saved data — connect to the internet to refresh.'),
               ),
 
-            // ── 2. Exam prep banner ─────────────────────────────────────────
-            if (home.data != null && home.data!.examPrepCount > 0)
+            // Exam prep banner (shown when exam material exists), kept at the
+            // top like before.
+            if (data != null && data.examPrepCount > 0)
               SliverToBoxAdapter(
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 22, 20, 0),
+                  padding: const EdgeInsets.fromLTRB(AppSpacing.screenMargin,
+                      AppSpacing.lg, AppSpacing.screenMargin, 0),
                   child: ExamPrepBanner(
-                      count: home.data!.examPrepCount, onTap: _goToExamPrep),
+                      count: data.examPrepCount, onTap: _goToExamPrep),
                 ),
               ),
 
-            // ── 2b. Study Reminders card ─────────────────────────────────────
+            // Study reminders: collapsed to its title; tap to expand. Shown
+            // only when sessions are scheduled today.
             const SliverToBoxAdapter(child: _StudyRemindersCard()),
 
-            // ── 3. Leaderboard entry card ────────────────────────────────────
-            if (home.data != null)
+            // B. Study progress (existing streak and quote data)
+            if (data != null)
               SliverToBoxAdapter(
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
-                  child: _LeaderboardEntryCard(
-                    streak: home.data!.streak.currentStreak,
-                    onTap: () => requireInternet(context,
+                  padding: const EdgeInsets.fromLTRB(AppSpacing.screenMargin,
+                      AppSpacing.lg, AppSpacing.screenMargin, 0),
+                  child: HomeProgressCard(
+                    streak: data.streak,
+                    quote: data.dailyQuote,
+                    onChampions: () => requireInternet(context,
                         featureName: 'Leaderboard',
                         onProceed: () => Navigator.push(context,
                             MaterialPageRoute(
                                 builder: (_) => const StudyChampionsScreen()))),
+                    onShare: () => Navigator.push(context,
+                        MaterialPageRoute(
+                            builder: (_) => const ShareProgressScreen())),
                   ),
                 ),
               ),
 
-            // ── 4. Trending materials ───────────────────────────────────────
-            if (home.data != null &&
-                home.data!.trendingMaterials.isNotEmpty) ...  [
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 26, 20, 12),
-                  child: SectionHeader(title: '📈 Trending This Week'),
+            // C. Continue learning
+            if (data != null)
+              section(
+                'Continue Learning',
+                HomeContinueSection(
+                  recent: data.recentlyViewed,
+                  onBrowse: () {
+                    // Search is the second tab.
+                    final shell =
+                        context.findAncestorStateOfType<_HomeScreenState>();
+                    shell?.setState(() => shell._index = 1);
+                  },
                 ),
               ),
-              SliverToBoxAdapter(
-                child: SizedBox(
-                  height: 150,
-                  child: ListView.builder(
-                    scrollDirection: Axis.horizontal,
-                    padding: const EdgeInsets.symmetric(horizontal: 20),
-                    itemCount: home.data!.trendingMaterials.length,
-                    itemBuilder: (_, i) => MaterialCard.horizontal(
-                        material: home.data!.trendingMaterials[i]),
-                  ),
-                ),
-              ),
-            ],
 
-            // ── 5. Continue reading ─────────────────────────────────────────
-            if (home.data != null &&
-                home.data!.recentlyViewed.isNotEmpty) ...[
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 26, 20, 12),
-                  child: SectionHeader(title: '⏱ Continue Reading'),
-                ),
-              ),
-              SliverPadding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                sliver: SliverList(
-                  delegate: SliverChildBuilderDelegate(
-                    (_, i) => MaterialCard.vertical(
-                        material: home.data!.recentlyViewed[i]),
-                    childCount: home.data!.recentlyViewed.length,
-                  ),
-                ),
-              ),
-            ],
+            // D. Study tools
+            section('Study Tools',
+                HomeToolsGrid(tools: tools, singleRow: isDesktop)),
 
-            // ── 7. Quick Actions ────────────────────────────────────────────
+            // E. Browse academic materials
             SliverToBoxAdapter(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 24, 20, 0),
-                child: SectionHeader(title: 'Quick Actions'),
-              ),
-            ),
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: _QuickActionCard(
-                        icon: Icons.add_comment_outlined,
-                        label: 'Request\nMaterial',
-                        color: Colors.teal,
-                        onTap: () => requireInternet(context,
-                            featureName: 'Request Material',
-                            onProceed: () => Navigator.push(context,
-                                MaterialPageRoute(
-                                    builder: (_) =>
-                                        const RequestMaterialScreen()))),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: _QuickActionCard(
-                        icon: Icons.bookmark_outline_rounded,
-                        label: 'My\nBookmarks',
-                        color: Colors.indigo,
-                        onTap: () {
-                          final shell = context
-                              .findAncestorStateOfType<_HomeScreenState>();
-                          shell?.setState(() => shell._index = 2);
-                        },
-                      ),
-                    ),
-                    // Hide "Downloaded" quick action on web
-                    if (!kIsWeb) ...[
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: _QuickActionCard(
-                          icon: Icons.download_done_rounded,
-                          label: 'Downloaded',
-                          color: Colors.green,
-                          onTap: () {
-                            final shell = context
-                                .findAncestorStateOfType<_HomeScreenState>();
-                            shell?.setState(() => shell._index = 3);
-                          },
-                        ),
-                      ),
-                    ],
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: _QuickActionCard(
-                        icon: Icons.school_rounded,
-                        label: 'AI Lecturer',
-                        color: const Color(0xFF1A3C6E),
-                        wide: false,
-                        onTap: () => requireInternet(
-                          context,
-                          featureName: 'AI Lecturer',
-                          onProceed: () => Navigator.push(
-                            context,
-                            MaterialPageRoute(builder: (_) => const AiLecturerScreen()),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-
-            // AI Tutor card
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
-                child: _QuickActionCard(
-                  icon: Icons.auto_awesome_rounded,
-                  label: 'AI Tutor',
-                  color: const Color(0xFF1A3C6E),
-                  wide: true,
-                  onTap: () => requireInternet(context,
-                      featureName: 'AI Tutor',
-                      onProceed: () => Navigator.push(context,
-                          MaterialPageRoute(
-                              builder: (_) => const AiTutorScreen()))),
-                ),
-              ),
-            ),
-
-            // Study Groups card
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
-                child: _QuickActionCard(
-                  icon: Icons.groups_rounded,
-                  label: 'Study Groups',
-                  color: const Color(0xFF00838F),
-                  wide: true,
-                  badge: _groupUnread > 0
-                      ? (_groupUnread > 99 ? '99+ new' : '$_groupUnread new')
-                      : 'NEW',
-                  badgeHot: _groupUnread > 0,
-                  onTap: () => requireInternet(context,
-                      featureName: 'Study Groups',
-                      onProceed: () => Navigator.push(context,
-                          MaterialPageRoute(
-                              builder: (_) => const StudyGroupsScreen()))
-                          .then((_) => _loadGroupUnread())),
-                ),
-              ),
-            ),
-
-            // Study Planner card
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
-                child: _QuickActionCard(
-                  icon: Icons.calendar_today_rounded,
-                  label: 'Study Planner',
-                  color: const Color(0xFF6C63FF),
-                  wide: true,
-                  onTap: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                        builder: (_) => const StudyPlannerScreen()),
-                  ),
-                ),
-              ),
-            ),
-
-            // ── 8. Browse by level ──────────────────────────────────────────
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 28, 20, 14),
+                padding: const EdgeInsets.fromLTRB(AppSpacing.screenMargin,
+                    AppSpacing.sectionGap, AppSpacing.screenMargin,
+                    AppSpacing.sm),
                 child: SectionHeader(title: 'Browse by Level'),
               ),
             ),
@@ -747,13 +667,15 @@ class _HomeTabState extends State<_HomeTab> with WidgetsBindingObserver {
             if (academic.loading)
               const SliverToBoxAdapter(
                 child: Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 20),
+                  padding: EdgeInsets.symmetric(
+                      horizontal: AppSpacing.screenMargin),
                   child: SkeletonList(count: 3),
                 ),
               )
             else
               SliverPadding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
+                padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.screenMargin),
                 sliver: SliverList(
                   delegate: SliverChildBuilderDelegate(
                     (ctx, i) {
@@ -773,10 +695,35 @@ class _HomeTabState extends State<_HomeTab> with WidgetsBindingObserver {
                 ),
               ),
 
+            // F. Trending
+            if (data != null && data.trendingMaterials.isNotEmpty) ...[
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(AppSpacing.screenMargin,
+                      AppSpacing.lg, AppSpacing.screenMargin, AppSpacing.sm),
+                  child: SectionHeader(title: 'Trending This Week'),
+                ),
+              ),
+              SliverToBoxAdapter(
+                child: SizedBox(
+                  height: 150,
+                  child: ListView.builder(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.screenMargin),
+                    itemCount: data.trendingMaterials.length,
+                    itemBuilder: (_, i) => MaterialCard.horizontal(
+                        material: data.trendingMaterials[i]),
+                  ),
+                ),
+              ),
+            ],
+
             if (home.error != null && home.data == null)
               SliverToBoxAdapter(
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+                  padding: const EdgeInsets.fromLTRB(AppSpacing.screenMargin,
+                      AppSpacing.lg, AppSpacing.screenMargin, 0),
                   child: _ErrorBanner(
                     message: home.error!,
                     onRetry: () =>
@@ -785,7 +732,7 @@ class _HomeTabState extends State<_HomeTab> with WidgetsBindingObserver {
                 ),
               ),
 
-            const SliverToBoxAdapter(child: SizedBox(height: 32)),
+            const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.xxl)),
           ],
         ),
       ),
@@ -807,110 +754,78 @@ class _HomeTabState extends State<_HomeTab> with WidgetsBindingObserver {
   }
 
   Widget _buildHeader(BuildContext context, ColorScheme scheme,
-      String name, HomeProvider home, bool isDesktop) {
+      String name, bool isDesktop) {
+    final topInset = MediaQuery.of(context).padding.top;
     return Container(
       padding: EdgeInsets.fromLTRB(
-          24, isDesktop ? 32 : 56, 24, 28),
+          AppSpacing.xl, isDesktop ? AppSpacing.xl : topInset + AppSpacing.md,
+          AppSpacing.xl, AppSpacing.lg + 4),
       decoration: BoxDecoration(
         color: scheme.primary,
-        borderRadius: const BorderRadius.vertical(bottom: Radius.circular(28)),
+        borderRadius: const BorderRadius.vertical(bottom: Radius.circular(24)),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Row(
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Hello, $name 👋',
-                        style: const TextStyle(
-                            color: Colors.white70, fontSize: 14)),
-                    const SizedBox(height: 2),
-                    const Text('CS Simplified',
-                        style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 22,
-                            fontWeight: FontWeight.bold)),
-                  ],
-                ),
-              ),
-              if (home.data != null)
-                Padding(
-                  padding: const EdgeInsets.only(right: 10),
-                  child: StreakBadge(streak: home.data!.streak),
-                ),
-              Consumer<NotificationProvider>(
-                builder: (_, notifs, __) => GestureDetector(
-                  onTap: () => Navigator.push(context,
-                      MaterialPageRoute(
-                          builder: (_) => const NotificationsScreen())),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Hello, $name 👋',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                        color: Colors.white70, fontSize: 14)),
+                const SizedBox(height: 2),
+                const Text('CS Simplified',
+                    style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 22,
+                        fontWeight: FontWeight.bold)),
+              ],
+            ),
+          ),
+          Consumer<NotificationProvider>(
+            builder: (_, notifs, __) => Semantics(
+              button: true,
+              label: notifs.unreadCount > 0
+                  ? 'Notifications, ${notifs.unreadCount} unread'
+                  : 'Notifications',
+              child: InkWell(
+                borderRadius: AppRadius.mdAll,
+                onTap: () => Navigator.push(context,
+                    MaterialPageRoute(
+                        builder: (_) => const NotificationsScreen())),
+                child: SizedBox(
+                  width: AppSizes.minTouchTarget,
+                  height: AppSizes.minTouchTarget,
                   child: Stack(
+                    alignment: Alignment.center,
                     children: [
                       Container(
                         width: 42, height: 42,
                         decoration: BoxDecoration(
                           color: Colors.white24,
-                          borderRadius: BorderRadius.circular(12),
+                          borderRadius: AppRadius.mdAll,
                         ),
                         child: const Icon(Icons.notifications_outlined,
-                            color: Colors.white, size: 20),
+                            color: Colors.white, size: AppSizes.iconLg - 2),
                       ),
                       if (notifs.unreadCount > 0)
                         Positioned(
-                          top: 6, right: 6,
+                          top: 8, right: 8,
                           child: Container(
-                            width: 9, height: 9,
-                            decoration: const BoxDecoration(
-                                color: Colors.red, shape: BoxShape.circle),
+                            width: 10, height: 10,
+                            decoration: BoxDecoration(
+                                color: context.semantic.error,
+                                shape: BoxShape.circle),
                           ),
                         ),
                     ],
                   ),
                 ),
               ),
-            ],
-          ),
-
-          if (home.data?.dailyQuote != null) ...[
-            const SizedBox(height: 18),
-            Container(
-              padding: const EdgeInsets.only(left: 12),
-              decoration: const BoxDecoration(
-                border: Border(
-                  left: BorderSide(color: Colors.white38, width: 2),
-                ),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    '"${home.data!.dailyQuote!.quoteText}"',
-                    maxLines: 3,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 13.5,
-                      fontStyle: FontStyle.italic,
-                      height: 1.5,
-                    ),
-                  ),
-                  if (home.data!.dailyQuote!.author != null) ...[
-                    const SizedBox(height: 4),
-                    Text(
-                      '— ${home.data!.dailyQuote!.author}',
-                      style: const TextStyle(
-                        color: Colors.white60,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ],
-                ],
-              ),
             ),
-          ],
+          ),
         ],
       ),
     );
@@ -927,44 +842,42 @@ class _LevelCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 14),
-        padding: const EdgeInsets.all(20),
-        decoration: BoxDecoration(
-          color: Theme.of(context).cardColor,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: scheme.primary.withOpacity(0.1)),
-        ),
+    final text = context.appText;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.md),
+      child: AppCard(
+        onTap: onTap,
+        semanticLabel: 'Browse ${level.levelName}',
+        padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.lg, vertical: AppSpacing.md),
         child: Row(children: [
           Container(
-            width: 52, height: 52,
+            width: 48, height: 48,
             decoration: BoxDecoration(
-              color: scheme.primary.withOpacity(0.1),
-              borderRadius: BorderRadius.circular(14),
+              color: context.colors.primary.withOpacity(0.10),
+              borderRadius: AppRadius.mdAll,
             ),
             child: Center(
                 child: Text(level.emoji,
-                    style: const TextStyle(fontSize: 26))),
+                    style: const TextStyle(fontSize: 24))),
           ),
-          const SizedBox(width: 16),
+          const SizedBox(width: AppSpacing.lg),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(level.levelName,
-                    style: const TextStyle(
-                        fontSize: 17, fontWeight: FontWeight.w600)),
+                    style: text.titleMedium
+                        ?.copyWith(fontWeight: FontWeight.w600)),
                 const SizedBox(height: 2),
-                Text('Tap to browse courses',
-                    style: TextStyle(fontSize: 12, color: Colors.grey[500])),
+                Text('Semesters and courses',
+                    style: text.bodySmall
+                        ?.copyWith(color: context.colors.onSurfaceVariant)),
               ],
             ),
           ),
-          Icon(Icons.arrow_forward_ios_rounded,
-              size: 16, color: Colors.grey[400]),
+          Icon(Icons.chevron_right_rounded,
+              color: context.colors.onSurfaceVariant),
         ]),
       ),
     );
@@ -981,179 +894,19 @@ class _ErrorBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      decoration: BoxDecoration(
-        color: Colors.red.withOpacity(0.08),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.red.withOpacity(0.2)),
-      ),
+    final sem = context.semantic;
+    return AppCard.tinted(
+      tint: sem.error,
+      padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.lg, vertical: AppSpacing.md),
+      radius: AppRadius.md,
       child: Row(children: [
-        const Icon(Icons.error_outline, color: Colors.red, size: 18),
-        const SizedBox(width: 10),
+        Icon(Icons.error_outline, color: sem.error, size: AppSizes.iconMd),
+        const SizedBox(width: AppSpacing.md),
         Expanded(child: Text(message,
-            style: const TextStyle(fontSize: 13, color: Colors.red))),
-        TextButton(
-            onPressed: onRetry,
-            child: const Text('Retry', style: TextStyle(fontSize: 12))),
+            style: context.appText.bodySmall?.copyWith(color: sem.errorText))),
+        TextButton(onPressed: onRetry, child: const Text('Retry')),
       ]),
-    );
-  }
-}
-
-
-// ── Quick action card ─────────────────────────────────────────────────────────
-
-class _QuickActionCard extends StatelessWidget {
-  final IconData     icon;
-  final String       label;
-  final Color        color;
-  final VoidCallback onTap;
-  final bool         wide;
-  final String       badge;
-  final bool         badgeHot; // red 'N new' style for unread messages
-
-  const _QuickActionCard({
-    required this.icon,
-    required this.label,
-    required this.color,
-    required this.onTap,
-    this.wide = false,
-    this.badge = 'PRO',
-    this.badgeHot = false,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      child: GestureDetector(
-        onTap: onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 150),
-          padding: wide
-              ? const EdgeInsets.symmetric(vertical: 14, horizontal: 20)
-              : const EdgeInsets.symmetric(vertical: 16),
-          decoration: BoxDecoration(
-            color: color.withOpacity(0.08),
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: color.withOpacity(0.2)),
-          ),
-          child: wide
-              ? Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(icon, color: color, size: 24),
-                    const SizedBox(width: 10),
-                    Text(label,
-                        style: TextStyle(fontSize: 13,
-                            fontWeight: FontWeight.w600, color: color)),
-                    const SizedBox(width: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 7, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: badgeHot ? Colors.red : color.withOpacity(0.15),
-                        borderRadius: BorderRadius.circular(badgeHot ? 10 : 6),
-                      ),
-                      child: Text(badge,
-                          style: TextStyle(fontSize: 10,
-                              fontWeight: FontWeight.bold,
-                              color: badgeHot ? Colors.white : color)),
-                    ),
-                  ],
-                )
-              : Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(icon, color: color, size: 26),
-                    const SizedBox(height: 8),
-                    Text(label,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            color: color, height: 1.3)),
-                  ],
-                ),
-        ),
-      ),
-    );
-  }
-}
-
-
-// ── Leaderboard entry card ────────────────────────────────────────────────────
-
-class _LeaderboardEntryCard extends StatelessWidget {
-  final int          streak;
-  final VoidCallback onTap;
-  const _LeaderboardEntryCard({required this.streak, required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        decoration: BoxDecoration(
-          gradient: LinearGradient(colors: [
-            Colors.amber.withOpacity(0.15),
-            scheme.primary.withOpacity(0.08),
-          ]),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: Colors.amber.withOpacity(0.3)),
-        ),
-        child: Row(children: [
-          const Text('🏆', style: TextStyle(fontSize: 28)),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text('Study Champions',
-                    style: TextStyle(
-                        fontWeight: FontWeight.bold, fontSize: 14)),
-                const SizedBox(height: 2),
-                Text(
-                  streak > 0
-                      ? 'Your streak: $streak day${streak == 1 ? '' : 's'} 🔥'
-                      : 'Start studying to join the leaderboard',
-                  style: TextStyle(fontSize: 12, color: Colors.grey[500]),
-                ),
-              ],
-            ),
-          ),
-          Row(children: [
-            Container(
-              padding: const EdgeInsets.symmetric(
-                  horizontal: 10, vertical: 5),
-              decoration: BoxDecoration(
-                color: Colors.amber.withOpacity(0.15),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: const Text('View',
-                  style: TextStyle(fontSize: 12,
-                      fontWeight: FontWeight.bold, color: Colors.amber)),
-            ),
-            const SizedBox(width: 6),
-              GestureDetector(
-                onTap: () => Navigator.push(context,
-                    MaterialPageRoute(
-                        builder: (_) => const ShareProgressScreen())),
-                child: Container(
-                  padding: const EdgeInsets.all(5),
-                  decoration: BoxDecoration(
-                    color: Colors.amber.withOpacity(0.15),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: const Icon(Icons.share_rounded,
-                      size: 14, color: Colors.amber),
-                ),
-              ),
-          ]),
-        ]),
-      ),
     );
   }
 }
@@ -1165,8 +918,15 @@ class _LeaderboardEntryCard extends StatelessWidget {
 
 const _kPlannerAccent = Color(0xFF6C63FF);
 
-class _StudyRemindersCard extends StatelessWidget {
+class _StudyRemindersCard extends StatefulWidget {
   const _StudyRemindersCard();
+
+  @override
+  State<_StudyRemindersCard> createState() => _StudyRemindersCardState();
+}
+
+class _StudyRemindersCardState extends State<_StudyRemindersCard> {
+  bool _expanded = false;
 
   void _openSheet(BuildContext context, List<TodayStudySession> sessions) {
     showModalBottomSheet(
@@ -1182,77 +942,118 @@ class _StudyRemindersCard extends StatelessWidget {
     final planner     = context.watch<StudyPlannerProvider>();
     final unfinished  = planner.unfinishedToday;
 
-    // Conditions: only render when there's at least one unfinished
-    // session scheduled today. Otherwise, render nothing at all.
+    // Only render when there is at least one unfinished session today.
     if (unfinished.isEmpty) return const SizedBox.shrink();
 
-    final scheme = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final count  = unfinished.length;
+    final text  = context.appText;
+    final muted = context.colors.onSurfaceVariant;
+    final count = unfinished.length;
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+      padding: const EdgeInsets.fromLTRB(AppSpacing.screenMargin,
+          AppSpacing.md, AppSpacing.screenMargin, 0),
       child: Material(
         color: Theme.of(context).cardColor,
-        borderRadius: BorderRadius.circular(16),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(16),
-          onTap: () => _openSheet(context, unfinished),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: _kPlannerAccent.withOpacity(0.25)),
-            ),
-            child: Row(
-              children: [
-                Container(
-                  width: 44, height: 44,
-                  decoration: BoxDecoration(
-                    color: _kPlannerAccent.withOpacity(0.12),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: const Center(
-                    child: Text('📚', style: TextStyle(fontSize: 20)),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('Study Reminders',
-                          style: TextStyle(
-                              fontWeight: FontWeight.w700,
-                              fontSize: 14,
-                              color: scheme.onSurface)),
-                      const SizedBox(height: 2),
-                      Text(
-                        'You have $count study session${count == 1 ? '' : 's'} scheduled today.',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: isDark ? Colors.white60 : Colors.black54,
+        borderRadius: AppRadius.lgAll,
+        child: Container(
+          decoration: BoxDecoration(
+            borderRadius: AppRadius.lgAll,
+            border: Border.all(color: _kPlannerAccent.withOpacity(0.25)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Always visible: title, count and the expand arrow.
+              Semantics(
+                button: true,
+                expanded: _expanded,
+                label: 'Study Reminders, $count today',
+                child: InkWell(
+                  borderRadius: AppRadius.lgAll,
+                  onTap: () => setState(() => _expanded = !_expanded),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(
+                        minHeight: AppSizes.minTouchTarget),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.md + 2,
+                          vertical: AppSpacing.md),
+                      child: Row(children: [
+                        Container(
+                          width: 36, height: 36,
+                          decoration: BoxDecoration(
+                            color: _kPlannerAccent.withOpacity(0.12),
+                            borderRadius: AppRadius.mdAll,
+                          ),
+                          child: const Center(
+                            child: Text('📚', style: TextStyle(fontSize: 18)),
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 4),
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text("View Today's Sessions",
-                              style: TextStyle(
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w600,
-                                  color: _kPlannerAccent)),
-                          const SizedBox(width: 2),
-                          const Icon(Icons.keyboard_arrow_down_rounded,
-                              size: 16, color: _kPlannerAccent),
-                        ],
-                      ),
-                    ],
+                        const SizedBox(width: AppSpacing.md),
+                        Expanded(
+                          child: Text('Study Reminders',
+                              style: text.titleSmall?.copyWith(
+                                  fontWeight: FontWeight.w700)),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 8, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: _kPlannerAccent.withOpacity(0.14),
+                            borderRadius: AppRadius.pillAll,
+                          ),
+                          child: Text('$count today',
+                              style: text.labelMedium?.copyWith(
+                                  color: context.semantic.premiumText,
+                                  fontWeight: FontWeight.w700)),
+                        ),
+                        const SizedBox(width: AppSpacing.xs),
+                        AnimatedRotation(
+                          turns: _expanded ? 0.5 : 0,
+                          duration: const Duration(milliseconds: 200),
+                          child: Icon(Icons.keyboard_arrow_down_rounded,
+                              color: muted),
+                        ),
+                      ]),
+                    ),
                   ),
                 ),
-              ],
-            ),
+              ),
+
+              // Expanded content.
+              AnimatedSize(
+                duration: const Duration(milliseconds: 200),
+                curve: Curves.easeInOut,
+                alignment: Alignment.topCenter,
+                child: _expanded
+                    ? Padding(
+                        padding: const EdgeInsets.fromLTRB(AppSpacing.md + 2, 0,
+                            AppSpacing.md + 2, AppSpacing.md),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'You have $count study session${count == 1 ? '' : 's'} scheduled today.',
+                              style: text.bodyMedium?.copyWith(color: muted),
+                            ),
+                            const SizedBox(height: AppSpacing.sm),
+                            TextButton.icon(
+                              onPressed: () => _openSheet(context, unfinished),
+                              icon: const Icon(Icons.list_alt_rounded,
+                                  size: AppSizes.iconMd),
+                              label: const Text("View Today's Sessions"),
+                              style: TextButton.styleFrom(
+                                foregroundColor: context.semantic.premiumText,
+                                padding: EdgeInsets.zero,
+                                alignment: Alignment.centerLeft,
+                              ),
+                            ),
+                          ],
+                        ),
+                      )
+                    : const SizedBox(width: double.infinity),
+              ),
+            ],
           ),
         ),
       ),

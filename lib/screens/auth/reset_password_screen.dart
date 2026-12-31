@@ -8,6 +8,9 @@
 
 import 'package:flutter/material.dart';
 import '../../core/api_client.dart';
+import '../../theme/app_tokens.dart';
+import '../../widgets/app_button.dart';
+import '../../widgets/app_text_field.dart';
 import 'login_screen.dart';
 
 class ResetPasswordScreen extends StatefulWidget {
@@ -31,8 +34,6 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
   bool    _success      = false;
   String? _error;
   String? _userEmail;
-
-  static const _kPrimary = Color(0xFF1A3C6E);
 
   @override
   void initState() {
@@ -78,139 +79,144 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
       );
       if (mounted) setState(() { _success = true; _loading = false; });
     } on ApiException catch (e) {
-      setState(() { _error = e.message; _loading = false; });
+      if (mounted) setState(() { _error = e.message; _loading = false; });
     } catch (_) {
-      setState(() {
-        _error   = 'Could not reset password. Please try again.';
-        _loading = false;
-      });
+      if (mounted) {
+        setState(() {
+          _error   = 'Could not reset password. Please try again.';
+          _loading = false;
+        });
+      }
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
     return Scaffold(
       appBar: AppBar(
         title: const Text('Reset Password'),
         centerTitle: true,
         automaticallyImplyLeading: !_success,
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
-        child: _verifying
-            ? _buildVerifying()
-            : _success
-                ? _buildSuccess(isDark)
-                : !_tokenValid
-                    ? _buildInvalidToken(isDark)
-                    : _buildForm(isDark),
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 440),
+            child: SingleChildScrollView(
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              padding: const EdgeInsets.all(AppSpacing.xl),
+              child: _verifying
+                  ? _buildVerifying()
+                  : _success
+                      ? _buildSuccess()
+                      : !_tokenValid
+                          ? _buildInvalidToken()
+                          : _buildForm(),
+            ),
+          ),
+        ),
       ),
     );
   }
 
-  Widget _buildVerifying() => const Center(
+  Widget _title(String text) => Text(text,
+      textAlign: TextAlign.center,
+      style: context.appText.headlineSmall
+          ?.copyWith(fontWeight: FontWeight.w700));
+
+  Widget _badge(String emoji, Color tint) => Center(
+        child: Container(
+          width: 80, height: 80,
+          decoration: BoxDecoration(
+            color: tint.withOpacity(0.12),
+            shape: BoxShape.circle,
+          ),
+          child: Center(
+            child: ExcludeSemantics(
+              child: Text(emoji, style: const TextStyle(fontSize: 36)),
+            ),
+          ),
+        ),
+      );
+
+  Widget _buildVerifying() => Center(
     child: Padding(
-      padding: EdgeInsets.only(top: 80),
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
-        CircularProgressIndicator(),
-        SizedBox(height: 16),
-        Text('Verifying reset link…',
-            style: TextStyle(color: Colors.grey)),
-      ]),
+      padding: const EdgeInsets.only(top: 80),
+      child: Semantics(
+        liveRegion: true,
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          const CircularProgressIndicator(),
+          const SizedBox(height: AppSpacing.lg),
+          Text('Verifying reset link…',
+              style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant)),
+        ]),
+      ),
     ),
   );
 
-  Widget _buildInvalidToken(bool isDark) => Column(
+  Widget _buildInvalidToken() => Column(
     children: [
-      const SizedBox(height: 40),
-      const Center(
-        child: Text('❌', style: TextStyle(fontSize: 56)),
-      ),
-      const SizedBox(height: 20),
-      const Text('Link Invalid or Expired',
-          textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
-      const SizedBox(height: 12),
+      const SizedBox(height: AppSpacing.xxl),
+      _badge('⚠️', context.semantic.warning),
+      const SizedBox(height: AppSpacing.xl),
+      _title('Link Invalid or Expired'),
+      const SizedBox(height: AppSpacing.md),
       Text(
         _error ??
             'This reset link is invalid or has expired.\n'
             'Reset links are only valid for 60 minutes.',
         textAlign: TextAlign.center,
-        style: TextStyle(
-            fontSize: 14,
+        style: context.appText.bodyMedium?.copyWith(
             height: 1.5,
-            color: isDark ? Colors.white60 : Colors.black54),
+            color: Theme.of(context).colorScheme.onSurfaceVariant),
       ),
-      const SizedBox(height: 32),
-      SizedBox(
-        width: double.infinity,
-        height: 50,
-        child: ElevatedButton(
-          onPressed: () => Navigator.pushReplacement(
-            context,
-            MaterialPageRoute(builder: (_) => const LoginScreen()),
-          ),
-          style: ElevatedButton.styleFrom(
-            backgroundColor: _kPrimary,
-            foregroundColor: Colors.white,
-            shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14)),
-          ),
-          child: const Text('Back to Login',
-              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+      const SizedBox(height: AppSpacing.xxl),
+      AppButton(
+        label: 'Back to Login',
+        onTap: () => Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(builder: (_) => const LoginScreen()),
         ),
       ),
     ],
   );
 
-  Widget _buildForm(bool isDark) {
+  Widget _buildForm() {
+    final scheme = Theme.of(context).colorScheme;
+    final sem = context.semantic;
     return Form(
       key: _formKey,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const SizedBox(height: 16),
-          Center(
-            child: Container(
-              width: 80, height: 80,
-              decoration: BoxDecoration(
-                color: _kPrimary.withOpacity(0.1),
-                shape: BoxShape.circle,
-              ),
-              child: const Center(
-                child: Text('🔒', style: TextStyle(fontSize: 36)),
-              ),
+          const SizedBox(height: AppSpacing.lg),
+          _badge('🔒', scheme.primary),
+          const SizedBox(height: AppSpacing.xl),
+          Center(child: _title('Create New Password')),
+          if (_userEmail != null) ...[
+            const SizedBox(height: AppSpacing.sm),
+            Center(
+              child: Text('For: $_userEmail',
+                  style: context.appText.bodySmall
+                      ?.copyWith(color: scheme.onSurfaceVariant)),
             ),
-          ),
-          const SizedBox(height: 20),
-          const Text('Create New Password',
-              style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
-          const SizedBox(height: 6),
-          if (_userEmail != null)
-            Text('For: $_userEmail',
-                style: TextStyle(
-                    fontSize: 13,
-                    color: isDark ? Colors.white54 : Colors.black45)),
-          const SizedBox(height: 24),
+          ],
+          const SizedBox(height: AppSpacing.xl),
 
-          // New password
-          TextFormField(
-            controller:  _passCtrl,
-            obscureText: _obscure,
-            decoration: InputDecoration(
-              labelText:  'New Password',
-              hintText:   'At least 6 characters',
-              prefixIcon: const Icon(Icons.lock_outline_rounded),
-              suffixIcon: IconButton(
-                icon: Icon(_obscure
-                    ? Icons.visibility_outlined
-                    : Icons.visibility_off_outlined),
-                onPressed: () => setState(() => _obscure = !_obscure),
-              ),
-              border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12)),
+          AppTextField(
+            label: 'New Password',
+            hint: 'At least 6 characters',
+            controller: _passCtrl,
+            obscure: _obscure,
+            prefixIcon: Icons.lock_outline_rounded,
+            textInputAction: TextInputAction.next,
+            suffixIcon: IconButton(
+              tooltip: _obscure ? 'Show password' : 'Hide password',
+              icon: Icon(_obscure
+                  ? Icons.visibility_outlined
+                  : Icons.visibility_off_outlined),
+              onPressed: () => setState(() => _obscure = !_obscure),
             ),
             validator: (v) {
               if (v == null || v.isEmpty) return 'Password is required';
@@ -218,24 +224,24 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
               return null;
             },
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: AppSpacing.lg),
 
-          // Confirm password
-          TextFormField(
-            controller:  _confirmCtrl,
-            obscureText: _obscureConf,
-            decoration: InputDecoration(
-              labelText:  'Confirm New Password',
-              hintText:   'Enter password again',
-              prefixIcon: const Icon(Icons.lock_outline_rounded),
-              suffixIcon: IconButton(
-                icon: Icon(_obscureConf
-                    ? Icons.visibility_outlined
-                    : Icons.visibility_off_outlined),
-                onPressed: () => setState(() => _obscureConf = !_obscureConf),
-              ),
-              border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12)),
+          AppTextField(
+            label: 'Confirm New Password',
+            hint: 'Enter password again',
+            controller: _confirmCtrl,
+            obscure: _obscureConf,
+            prefixIcon: Icons.lock_outline_rounded,
+            textInputAction: TextInputAction.done,
+            onFieldSubmitted: (_) {
+              if (!_loading) _submit();
+            },
+            suffixIcon: IconButton(
+              tooltip: _obscureConf ? 'Show password' : 'Hide password',
+              icon: Icon(_obscureConf
+                  ? Icons.visibility_outlined
+                  : Icons.visibility_off_outlined),
+              onPressed: () => setState(() => _obscureConf = !_obscureConf),
             ),
             validator: (v) {
               if (v == null || v.isEmpty) return 'Please confirm your password';
@@ -244,101 +250,62 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
             },
           ),
 
-          // Error
           if (_error != null) ...[
-            const SizedBox(height: 14),
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: Colors.red.withOpacity(0.1),
-                borderRadius: BorderRadius.circular(10),
+            const SizedBox(height: AppSpacing.md),
+            Semantics(
+              liveRegion: true,
+              child: Container(
+                padding: const EdgeInsets.all(AppSpacing.md),
+                decoration: BoxDecoration(
+                  color: sem.error.withOpacity(0.10),
+                  borderRadius: BorderRadius.circular(AppRadius.md),
+                ),
+                child: Row(children: [
+                  Icon(Icons.error_outline, color: sem.errorText, size: 20),
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: Text(_error!,
+                        style: TextStyle(color: sem.errorText, fontSize: 14)),
+                  ),
+                ]),
               ),
-              child: Row(children: [
-                const Icon(Icons.error_outline, color: Colors.red, size: 18),
-                const SizedBox(width: 8),
-                Expanded(child: Text(_error!,
-                    style: const TextStyle(color: Colors.red, fontSize: 13))),
-              ]),
             ),
           ],
 
-          const SizedBox(height: 24),
-          SizedBox(
-            width: double.infinity,
-            height: 50,
-            child: ElevatedButton.icon(
-              onPressed: _loading ? null : _submit,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: _kPrimary,
-                foregroundColor: Colors.white,
-                disabledBackgroundColor: _kPrimary.withOpacity(0.4),
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14)),
-              ),
-              icon: _loading
-                  ? const SizedBox(width: 18, height: 18,
-                      child: CircularProgressIndicator(
-                          color: Colors.white, strokeWidth: 2))
-                  : const Icon(Icons.check_rounded),
-              label: Text(
-                _loading ? 'Resetting...' : 'Reset Password',
-                style: const TextStyle(
-                    fontWeight: FontWeight.w700, fontSize: 15),
-              ),
-            ),
+          const SizedBox(height: AppSpacing.xl),
+          AppButton(
+            label: _loading ? 'Resetting...' : 'Reset Password',
+            icon: Icons.check_rounded,
+            loading: _loading,
+            onTap: _submit,
           ),
         ],
       ),
     );
   }
 
-  Widget _buildSuccess(bool isDark) => Column(
+  Widget _buildSuccess() => Column(
     children: [
-      const SizedBox(height: 40),
-      Center(
-        child: Container(
-          width: 90, height: 90,
-          decoration: BoxDecoration(
-            color: const Color(0xFF10B981).withOpacity(0.12),
-            shape: BoxShape.circle,
-          ),
-          child: const Center(
-            child: Text('✅', style: TextStyle(fontSize: 42)),
-          ),
-        ),
-      ),
-      const SizedBox(height: 24),
-      const Text('Password Reset!',
-          textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
-      const SizedBox(height: 12),
+      const SizedBox(height: AppSpacing.xxl),
+      _badge('✅', context.semantic.success),
+      const SizedBox(height: AppSpacing.xl),
+      _title('Password Reset!'),
+      const SizedBox(height: AppSpacing.md),
       Text(
         'Your password has been reset successfully.\n'
         'You can now log in with your new password.',
         textAlign: TextAlign.center,
-        style: TextStyle(
-            fontSize: 14,
+        style: context.appText.bodyMedium?.copyWith(
             height: 1.6,
-            color: isDark ? Colors.white60 : Colors.black54),
+            color: Theme.of(context).colorScheme.onSurfaceVariant),
       ),
-      const SizedBox(height: 32),
-      SizedBox(
-        width: double.infinity,
-        height: 50,
-        child: ElevatedButton(
-          onPressed: () => Navigator.pushAndRemoveUntil(
-            context,
-            MaterialPageRoute(builder: (_) => const LoginScreen()),
-            (_) => false,
-          ),
-          style: ElevatedButton.styleFrom(
-            backgroundColor: _kPrimary,
-            foregroundColor: Colors.white,
-            shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14)),
-          ),
-          child: const Text('Go to Login',
-              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+      const SizedBox(height: AppSpacing.xxl),
+      AppButton(
+        label: 'Go to Login',
+        onTap: () => Navigator.pushAndRemoveUntil(
+          context,
+          MaterialPageRoute(builder: (_) => const LoginScreen()),
+          (_) => false,
         ),
       ),
     ],

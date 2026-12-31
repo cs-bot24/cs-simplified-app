@@ -10,6 +10,7 @@ import '../../providers/auth_provider.dart';
 import '../../models/ai_model.dart';
 import '../../widgets/ai_content_renderer.dart';
 import '../../widgets/ai_streaming_renderer.dart';
+import '../../theme/app_tokens.dart';
 
 class AiTutorScreen extends StatefulWidget {
   const AiTutorScreen({super.key});
@@ -203,7 +204,11 @@ class _AiTutorScreenState extends State<AiTutorScreen>
 
     return Scaffold(
       appBar: _buildAppBar(scheme),
-      body: Column(
+      // On wide screens (web/desktop) keep the conversation at a readable
+      // width. On phones this has no effect.
+      body: Center(child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 900),
+        child: Column(
         children: [
           _ModeBar(scheme: scheme),
           if (_showSettings) _SettingsPanel(scheme: scheme),
@@ -292,7 +297,7 @@ class _AiTutorScreenState extends State<AiTutorScreen>
             scheme:     scheme,
           ),
         ],
-      ),
+      ))),
     );
   }
 
@@ -306,16 +311,17 @@ class _AiTutorScreenState extends State<AiTutorScreen>
               ai.isExamLesson
                   ? (ai.examTopic ?? 'Exam Lesson')
                   : (ai.chatTitle ?? 'AI Tutor'),
-              style: const TextStyle(fontSize: 17),
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
             if (ai.isExamLesson)
               Text(ai.examCourseTitle ?? 'Exam Prep lesson',
-                  style: TextStyle(fontSize: 11, color: scheme.primary.withOpacity(0.7)))
+                  maxLines: 1, overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 12, color: Colors.white70))
             else if (ai.questionsToday > 0)
               Text('${ai.questionsToday} questions today',
-                  style: TextStyle(fontSize: 11, color: scheme.primary.withOpacity(0.7))),
+                  style: const TextStyle(fontSize: 12, color: Colors.white70)),
           ],
         ),
       ),
@@ -341,30 +347,64 @@ class _AiTutorScreenState extends State<AiTutorScreen>
             ]);
           },
         ),
-        IconButton(
-          icon: Icon(_showSettings ? Icons.tune : Icons.tune_outlined),
-          tooltip: 'Settings',
-          onPressed: () => setState(() => _showSettings = !_showSettings),
-        ),
+        // One compact tools menu: explanation level, practice, study notes.
         Consumer<AiProvider>(
           builder: (_, ai, __) {
-            if (ai.messages.isEmpty) return const SizedBox.shrink();
+            final hasChat = ai.messages.isNotEmpty;
             return PopupMenuButton<String>(
-              icon: const Icon(Icons.more_vert_rounded),
+              icon: Icon(_showSettings ? Icons.tune_rounded : Icons.tune_outlined),
+              tooltip: 'Tutor tools',
               onSelected: (val) {
                 switch (val) {
+                  case 'settings':
+                    setState(() => _showSettings = !_showSettings);
+                    break;
                   case 'practice': _showPracticeDialog(context); break;
                   case 'notes':    _showStudyNotesDialog(context); break;
                   case 'new':      context.read<AiProvider>().newChat(); break;
                 }
               },
               itemBuilder: (_) => [
-                const PopupMenuItem(value: 'practice',
-                    child: ListTile(leading: Icon(Icons.quiz_rounded), title: Text('Practice Questions'), dense: true)),
-                const PopupMenuItem(value: 'notes',
-                    child: ListTile(leading: Icon(Icons.notes_rounded), title: Text('Study Notes'), dense: true)),
-                const PopupMenuItem(value: 'new',
-                    child: ListTile(leading: Icon(Icons.add_comment_outlined), title: Text('New Chat'), dense: true)),
+                PopupMenuItem(
+                  value: 'settings',
+                  child: ListTile(
+                    leading: const Icon(Icons.school_outlined),
+                    title: const Text('Explanation level'),
+                    subtitle: Text(_showSettings ? 'Shown above the chat' : 'Beginner, intermediate or advanced'),
+                    trailing: _showSettings ? const Icon(Icons.check_rounded) : null,
+                    dense: true,
+                  ),
+                ),
+                PopupMenuItem(
+                  value: 'practice',
+                  enabled: hasChat,
+                  child: const ListTile(
+                    leading: Icon(Icons.quiz_rounded),
+                    title: Text('Practice Questions'),
+                    dense: true,
+                  ),
+                ),
+                PopupMenuItem(
+                  value: 'notes',
+                  enabled: hasChat,
+                  child: const ListTile(
+                    leading: Icon(Icons.notes_rounded),
+                    title: Text('Study Notes'),
+                    dense: true,
+                  ),
+                ),
+                // In an Exam Lesson the app-bar New chat icon is hidden, so the
+                // menu keeps the New Chat entry it always had (when there are
+                // messages).
+                if (ai.isExamLesson && hasChat)
+                  const PopupMenuItem(
+                    value: 'new',
+                    child: ListTile(
+                      leading: Icon(Icons.add_comment_outlined),
+                      title: Text('New Chat'),
+                      dense: true,
+                    ),
+                  ),
               ],
             );
           },
@@ -402,29 +442,29 @@ class _ModeBar extends StatelessWidget {
       return Container(
         width: double.infinity,
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        color: Colors.orange.withOpacity(0.08),
+        color: context.semantic.warning.withOpacity(0.10),
         child: Row(
           children: [
-            const Icon(Icons.menu_book_rounded, size: 13, color: Colors.orange),
+            Icon(Icons.menu_book_rounded, size: 14, color: context.semantic.warningText),
             const SizedBox(width: 6),
             Expanded(
               child: Text(
                 ai.examIsReview
                     ? 'Previously completed • reviewing again'
                     : 'Exam Lesson • teaching from scratch',
-                style: const TextStyle(
-                    fontSize: 11, color: Colors.orange, fontWeight: FontWeight.w600),
+                style: TextStyle(
+                    fontSize: 12, color: context.semantic.warningText, fontWeight: FontWeight.w600),
               ),
             ),
             if (ai.examLessonMarkedComplete)
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
-                  color: Colors.green.withOpacity(0.15),
+                  color: context.semantic.success.withOpacity(0.15),
                   borderRadius: BorderRadius.circular(20),
                 ),
-                child: const Text('✓ Completed',
-                    style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Colors.green)),
+                child: Text('✓ Completed',
+                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: context.semantic.successText)),
               ),
           ],
         ),
@@ -437,18 +477,22 @@ class _ModeBar extends StatelessWidget {
       color: scheme.primary.withOpacity(0.05),
       child: Row(
         children: [
-          Icon(Icons.auto_awesome_rounded, size: 13, color: scheme.primary),
+          Icon(Icons.auto_awesome_rounded, size: 14, color: scheme.primary),
           const SizedBox(width: 6),
           Expanded(
             child: Text(
               'Academic questions only • ${ai.level.name[0].toUpperCase()}${ai.level.name.substring(1)} level',
-              style: TextStyle(fontSize: 11, color: scheme.primary),
+              style: TextStyle(fontSize: 12, color: scheme.primary),
             ),
           ),
-          GestureDetector(
+          Semantics(
+            button: true,
+            toggled: ai.isExamPrep,
+            label: 'Exam Prep mode',
+            child: GestureDetector(
             onTap: () => context.read<AiProvider>().toggleExamPrep(),
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
               decoration: BoxDecoration(
                 color: ai.isExamPrep
                     ? scheme.primary
@@ -459,13 +503,13 @@ class _ModeBar extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Icon(Icons.school_rounded,
-                      size: 12,
+                      size: 14,
                       color: ai.isExamPrep ? Colors.white : scheme.primary),
                   const SizedBox(width: 4),
                   Text(
                     'Exam Prep',
                     style: TextStyle(
-                      fontSize: 11,
+                      fontSize: 12,
                       fontWeight: FontWeight.w600,
                       color: ai.isExamPrep ? Colors.white : scheme.primary,
                     ),
@@ -473,7 +517,7 @@ class _ModeBar extends StatelessWidget {
                 ],
               ),
             ),
-          ),
+          )),
         ],
       ),
     );
@@ -667,7 +711,7 @@ class _SettingsPanel extends StatelessWidget {
         children: [
           Text('Explanation Level',
               style: TextStyle(
-                  fontSize: 12,
+                  fontSize: 13,
                   fontWeight: FontWeight.w600,
                   color: scheme.primary)),
           const SizedBox(height: 8),
@@ -682,10 +726,13 @@ class _SettingsPanel extends StatelessWidget {
               return Expanded(
                 child: Padding(
                   padding: const EdgeInsets.only(right: 6),
-                  child: GestureDetector(
+                  child: Semantics(
+                   button: true,
+                   selected: selected,
+                   child: GestureDetector(
                     onTap: () => context.read<AiProvider>().setLevel(lvl),
                     child: Container(
-                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      padding: const EdgeInsets.symmetric(vertical: 11),
                       decoration: BoxDecoration(
                         color: selected ? scheme.primary : scheme.primary.withOpacity(0.08),
                         borderRadius: BorderRadius.circular(8),
@@ -694,13 +741,13 @@ class _SettingsPanel extends StatelessWidget {
                         labels[lvl]!,
                         textAlign: TextAlign.center,
                         style: TextStyle(
-                          fontSize: 11,
+                          fontSize: 12,
                           fontWeight: FontWeight.w600,
                           color: selected ? Colors.white : scheme.primary,
                         ),
                       ),
                     ),
-                  ),
+                  )),
                 ),
               );
             }).toList(),
@@ -856,16 +903,19 @@ class _MessageBubble extends StatelessWidget {
     return Align(
       alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
       child: Container(
-        constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.82),
+        constraints: BoxConstraints(
+            maxWidth: (MediaQuery.of(context).size.width * 0.82).clamp(0.0, 680.0).toDouble()),
         margin: const EdgeInsets.symmetric(vertical: 4),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         decoration: BoxDecoration(
           // A message the server has NOT saved is outlined, never shown as saved.
           border: (isUser && message.failed)
-              ? Border.all(color: Colors.redAccent, width: 1.5)
-              : null,
+              ? Border.all(color: context.semantic.error, width: 1.5)
+              : (isUser ? null : Border.all(color: scheme.primary.withOpacity(0.12))),
+          // Student messages: solid blue (a lighter blue in dark mode so the
+          // white text stays readable). Tutor replies: soft surface + border.
           color: isUser
-              ? scheme.primary
+              ? (isDark ? AppColors.navyLight : scheme.primary)
               : (isDark ? const Color(0xFF2A2A2A) : const Color(0xFFF0F4FF)),
           borderRadius: BorderRadius.only(
             topLeft:     const Radius.circular(16),
@@ -885,7 +935,7 @@ class _MessageBubble extends StatelessWidget {
                   Icon(Icons.auto_awesome_rounded, size: 12, color: scheme.primary),
                   const SizedBox(width: 4),
                   Text('CS Simplified AI',
-                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: scheme.primary)),
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: scheme.primary)),
                   if (message.subject != null) ...[
                     const SizedBox(width: 6),
                     Container(
@@ -895,7 +945,7 @@ class _MessageBubble extends StatelessWidget {
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Text(message.subject!,
-                          style: TextStyle(fontSize: 9, color: scheme.primary, fontWeight: FontWeight.w600)),
+                          style: TextStyle(fontSize: 11, color: scheme.primary, fontWeight: FontWeight.w600)),
                     ),
                   ],
                   if (message.mode == AiMode.examPrep) ...[
@@ -906,7 +956,7 @@ class _MessageBubble extends StatelessWidget {
                         color: Colors.orange.withOpacity(0.15),
                         borderRadius: BorderRadius.circular(6),
                       ),
-                      child: const Text('EXAM', style: TextStyle(fontSize: 9, color: Colors.orange, fontWeight: FontWeight.bold)),
+                      child: Text('EXAM', style: TextStyle(fontSize: 10, color: context.semantic.warningText, fontWeight: FontWeight.bold)),
                     ),
                   ],
                   if (message.mode == AiMode.examLesson) ...[
@@ -917,7 +967,7 @@ class _MessageBubble extends StatelessWidget {
                         color: Colors.orange.withOpacity(0.15),
                         borderRadius: BorderRadius.circular(6),
                       ),
-                      child: const Text('LESSON', style: TextStyle(fontSize: 9, color: Colors.orange, fontWeight: FontWeight.bold)),
+                      child: Text('LESSON', style: TextStyle(fontSize: 10, color: context.semantic.warningText, fontWeight: FontWeight.bold)),
                     ),
                   ],
                 ],
@@ -927,7 +977,7 @@ class _MessageBubble extends StatelessWidget {
             isUser
                 ? SelectableText(
                     message.text,
-                    style: const TextStyle(fontSize: 14, color: Colors.white, height: 1.5),
+                    style: const TextStyle(fontSize: 15, color: Colors.white, height: 1.5),
                   )
                 : AiStreamingRenderer(
                     content: message.text,
@@ -941,7 +991,7 @@ class _MessageBubble extends StatelessWidget {
                   const Icon(Icons.error_outline_rounded, size: 14, color: Colors.white),
                   const SizedBox(width: 4),
                   const Text('Not sent',
-                      style: TextStyle(fontSize: 11, color: Colors.white, fontWeight: FontWeight.w700)),
+                      style: TextStyle(fontSize: 12, color: Colors.white, fontWeight: FontWeight.w700)),
                   const SizedBox(width: 10),
                   _BubbleAction(
                     label: 'Retry',
@@ -995,14 +1045,17 @@ class _TypingIndicatorState extends State<_TypingIndicator> with SingleTickerPro
             bottomRight: Radius.circular(16), bottomLeft: Radius.circular(4),
           ),
         ),
-        child: FadeTransition(
+        child: Semantics(
+          liveRegion: true,
+          label: 'The tutor is writing an answer',
+          child: FadeTransition(
           opacity: _anim,
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             Icon(Icons.auto_awesome_rounded, size: 13, color: scheme.primary),
             const SizedBox(width: 6),
             Text('AI is thinking...', style: TextStyle(fontSize: 13, color: scheme.primary, fontStyle: FontStyle.italic)),
           ]),
-        ),
+        )),
       ),
     );
   }
@@ -1045,7 +1098,7 @@ class _InputBar extends StatelessWidget {
             color: Colors.grey.shade400,
           ),
           onPressed: loading ? null : onImageTap,
-          tooltip: 'Image upload — coming soon',
+          tooltip: 'Image upload (coming soon)',
         ),
         Expanded(
           // Windows desktop (Phase 2, Task 7/13): Enter sends the message,
@@ -1076,10 +1129,11 @@ class _InputBar extends StatelessWidget {
               focusNode: focusNode,
               enabled: !loading,
               maxLength: 2000,
-              maxLines: null,
+              minLines: 1,
+              maxLines: 5, // grows with the text, then scrolls inside the box
               keyboardType: TextInputType.multiline,
               textInputAction: TextInputAction.newline,
-              style: const TextStyle(fontSize: 14),
+              style: const TextStyle(fontSize: 15),
               decoration: InputDecoration(
                 hintText: 'Ask a question...',
                 counterText: '',
@@ -1094,18 +1148,22 @@ class _InputBar extends StatelessWidget {
         const SizedBox(width: 8),
         loading
             ? Container(
-                width: 44, height: 44,
+                width: 48, height: 48,
                 decoration: BoxDecoration(color: scheme.primary.withOpacity(0.12), shape: BoxShape.circle),
-                child: const Padding(padding: EdgeInsets.all(10), child: CircularProgressIndicator(strokeWidth: 2)),
+                child: const Padding(padding: EdgeInsets.all(12), child: CircularProgressIndicator(strokeWidth: 2)),
               )
-            : Material(
-                color: scheme.primary,
-                shape: const CircleBorder(),
-                child: InkWell(
-                  customBorder: const CircleBorder(),
-                  onTap: onSend,
-                  child: const Padding(padding: EdgeInsets.all(10),
-                      child: Icon(Icons.send_rounded, color: Colors.white, size: 22)),
+            : Semantics(
+                button: true,
+                label: 'Send message',
+                child: Material(
+                  color: isDark ? AppColors.navyLight : scheme.primary,
+                  shape: const CircleBorder(),
+                  child: InkWell(
+                    customBorder: const CircleBorder(),
+                    onTap: onSend,
+                    child: const Padding(padding: EdgeInsets.all(13),
+                        child: Icon(Icons.send_rounded, color: Colors.white, size: 22)),
+                  ),
                 ),
               ),
       ]),
@@ -1137,7 +1195,7 @@ class _EmptyState extends StatelessWidget {
         const SizedBox(height: 8),
         Text('Ask academic questions, solve past questions, generate practice sets, and create study notes.',
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 13, color: Colors.grey.shade600, height: 1.4)),
+            style: TextStyle(fontSize: 14, color: scheme.onSurfaceVariant, height: 1.4)),
         const SizedBox(height: 28),
         _SuggestionChip(label: 'Explain the OSI Model', icon: Icons.layers_rounded, scheme: scheme),
         const SizedBox(height: 8),
@@ -1166,7 +1224,7 @@ class _SuggestionChip extends StatelessWidget {
       onTap: () => context.read<AiProvider>().ask(label),
       child: Container(
         width: double.infinity,
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         decoration: BoxDecoration(
           color: scheme.primary.withOpacity(0.06),
           borderRadius: BorderRadius.circular(12),
@@ -1175,7 +1233,7 @@ class _SuggestionChip extends StatelessWidget {
         child: Row(children: [
           Icon(icon, size: 16, color: scheme.primary),
           const SizedBox(width: 10),
-          Expanded(child: Text(label, style: TextStyle(fontSize: 13, color: scheme.primary))),
+          Expanded(child: Text(label, style: TextStyle(fontSize: 14, color: scheme.primary))),
           Icon(Icons.north_west_rounded, size: 14, color: scheme.primary.withOpacity(0.5)),
         ]),
       ),
@@ -1196,16 +1254,21 @@ class _ErrorBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       margin: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      padding: const EdgeInsets.only(left: 14, right: 4, top: 4, bottom: 4),
       decoration: BoxDecoration(
-        color: Colors.red.withOpacity(0.1), borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: Colors.red.withOpacity(0.3)),
+        color: context.semantic.error.withOpacity(0.1), borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: context.semantic.error.withOpacity(0.35)),
       ),
       child: Row(children: [
-        const Icon(Icons.error_outline_rounded, color: Colors.red, size: 16),
+        Icon(Icons.error_outline_rounded, color: context.semantic.error, size: 18),
         const SizedBox(width: 8),
-        Expanded(child: Text(error, style: const TextStyle(fontSize: 13, color: Colors.red))),
-        GestureDetector(onTap: onDismiss, child: const Icon(Icons.close_rounded, color: Colors.red, size: 16)),
+        Expanded(child: Text(error, style: TextStyle(fontSize: 14, color: context.semantic.errorText))),
+        IconButton(
+          onPressed: onDismiss,
+          tooltip: 'Dismiss',
+          visualDensity: VisualDensity.compact,
+          icon: Icon(Icons.close_rounded, color: context.semantic.errorText, size: 20),
+        ),
       ]),
     );
   }
@@ -1428,14 +1491,14 @@ class _ChatStatusStrip extends StatelessWidget {
       children.add(Container(
         width: double.infinity,
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-        color: Colors.amber.withOpacity(0.15),
-        child: const Row(children: [
-          Icon(Icons.cloud_off_rounded, size: 14, color: Colors.amber),
-          SizedBox(width: 6),
-          Expanded(
+        color: context.semantic.warning.withOpacity(0.15),
+        child: Row(children: [
+          Icon(Icons.cloud_off_rounded, size: 16, color: context.semantic.warningText),
+          const SizedBox(width: 6),
+          const Expanded(
             child: Text(
               'Chat history is unavailable right now — this conversation is not being saved.',
-              style: TextStyle(fontSize: 11),
+              style: TextStyle(fontSize: 12),
             ),
           ),
         ]),
@@ -1468,11 +1531,11 @@ class _BubbleAction extends StatelessWidget {
   Widget build(BuildContext context) => InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 2),
+          padding: const EdgeInsets.symmetric(vertical: 8),
           child: Text(
             label,
             style: const TextStyle(
-              fontSize: 11,
+              fontSize: 12,
               color: Colors.white,
               fontWeight: FontWeight.w700,
               decoration: TextDecoration.underline,
