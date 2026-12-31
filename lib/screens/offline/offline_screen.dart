@@ -27,7 +27,6 @@ class OfflineScreen extends StatefulWidget {
 }
 
 class _OfflineScreenState extends State<OfflineScreen> {
-  bool _showSearch = false;
   final _searchController = TextEditingController();
   String _query = '';
 
@@ -167,6 +166,51 @@ class _OfflineScreenState extends State<OfflineScreen> {
     );
   }
 
+  /// Always-visible, full-width search field (replaces the cramped app-bar
+  /// search). Same behaviour as before: filters by course, title or filename.
+  Widget _buildSearchField() {
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+      child: TextField(
+        controller: _searchController,
+        textInputAction: TextInputAction.search,
+        style: const TextStyle(fontSize: 16),
+        decoration: InputDecoration(
+          hintText: 'Search course, title or filename',
+          prefixIcon: const Icon(Icons.search_rounded),
+          suffixIcon: _query.isEmpty
+              ? null
+              : IconButton(
+                  tooltip: 'Clear search',
+                  icon: const Icon(Icons.close_rounded),
+                  onPressed: () => setState(() {
+                    _query = '';
+                    _searchController.clear();
+                  }),
+                ),
+          filled: true,
+          fillColor: scheme.surfaceContainerHighest.withOpacity(0.5),
+          contentPadding:
+              const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(16),
+            borderSide: BorderSide.none,
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(16),
+            borderSide: BorderSide(color: scheme.outlineVariant),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(16),
+            borderSide: BorderSide(color: scheme.primary, width: 2),
+          ),
+        ),
+        onChanged: (v) => setState(() => _query = v),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<OfflineProvider>();
@@ -183,19 +227,7 @@ class _OfflineScreenState extends State<OfflineScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: _showSearch
-            ? TextField(
-                controller: _searchController,
-                autofocus: true,
-                style: const TextStyle(color: Colors.white),
-                decoration: const InputDecoration(
-                  hintText: 'Search course, title, or filename\u2026',
-                  hintStyle: TextStyle(color: Colors.white60),
-                  border: InputBorder.none,
-                ),
-                onChanged: (v) => setState(() => _query = v),
-              )
-            : const Text('Offline Library'),
+        title: const Text('Offline Library'),
         actions: [
           if (_selecting)
             TextButton(
@@ -203,13 +235,6 @@ class _OfflineScreenState extends State<OfflineScreen> {
               child: const Text('Cancel'),
             )
           else ...[
-            IconButton(
-              icon: Icon(_showSearch ? Icons.close_rounded : Icons.search_rounded),
-              onPressed: () => setState(() {
-                _showSearch = !_showSearch;
-                if (!_showSearch) { _query = ''; _searchController.clear(); }
-              }),
-            ),
             IconButton(
               tooltip: 'Download Queue',
               icon: const Icon(Icons.download_for_offline_outlined),
@@ -232,6 +257,7 @@ class _OfflineScreenState extends State<OfflineScreen> {
         ],
       ),
       body: allDownloaded.isEmpty ? _buildEmptyState() : Column(children: [
+        _buildSearchField(),
         if (recentlyOpened.isNotEmpty) _RecentlyOpenedRail(materials: recentlyOpened, onTap: _openMaterial),
         _buildFilterRow(),
         _buildSortRow(visible.length),
