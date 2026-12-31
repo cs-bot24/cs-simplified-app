@@ -17,6 +17,7 @@
 //   Expiry:  01/99
 //   OTP:     123456
 
+import '../../theme/app_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:webview_flutter/webview_flutter.dart';
@@ -48,6 +49,7 @@ class _UpgradeScreenState extends State<UpgradeScreen> {
   bool   _paying        = false;
   String? _error;
 
+  // Solid Premium fill (white text sits on it, so it stays saturated in dark mode).
   static const _kAccent = Color(0xFF6C63FF);
 
   @override
@@ -366,20 +368,23 @@ class _PlanCard extends StatelessWidget {
     required this.loading, required this.onTap, this.badge,
   });
 
+  // Solid Premium fill (white text sits on it, so it stays saturated in dark mode).
   static const _kAccent = Color(0xFF6C63FF);
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final premium = context.semantic.premium;
+    final premiumText = context.semantic.premiumText;
 
     return Container(
       decoration: BoxDecoration(
         color: featured
-            ? _kAccent.withOpacity(0.08)
+            ? premium.withOpacity(0.08)
             : Theme.of(context).cardColor,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: featured ? _kAccent : (isDark ? Colors.white12 : Colors.black12),
+          color: featured ? premium : (isDark ? Colors.white12 : Colors.black12),
           width: featured ? 2 : 1,
         ),
       ),
@@ -409,7 +414,7 @@ class _PlanCard extends StatelessWidget {
                     style: TextStyle(
                         fontWeight: FontWeight.w800,
                         fontSize: 17,
-                        color: featured ? _kAccent
+                        color: featured ? premiumText
                             : Theme.of(context).colorScheme.onSurface)),
                 const SizedBox(height: 2),
                 Text(duration, style: TextStyle(
@@ -422,7 +427,7 @@ class _PlanCard extends StatelessWidget {
                   style: TextStyle(
                       fontWeight: FontWeight.w800,
                       fontSize: 18,
-                      color: featured ? _kAccent
+                      color: featured ? premiumText
                           : Theme.of(context).colorScheme.onSurface)),
               SizedBox(
                 width: 120,
