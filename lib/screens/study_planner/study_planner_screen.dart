@@ -12,7 +12,8 @@ import '../../core/fcm_service.dart';
 import '../../providers/study_planner_provider.dart';
 
 // ── Accent color (brand, not theme-dependent) ─────────────────────────────────
-const _kAccent   = Color(0xFF6C63FF);
+// Study Planner identity: teal (purple is reserved for Premium).
+const _kAccent   = Color(0xFF0E9F8E);
 const _kAccentLt = Color(0xFF8B85FF);
 const _kGreen    = Color(0xFF4CAF50);
 
@@ -1119,7 +1120,7 @@ class _CreatePlanSheetState extends State<_CreatePlanSheet> {
                   width: 36, height: 36,
                   decoration: BoxDecoration(
                     gradient: const LinearGradient(
-                      colors: [_kAccent, Color(0xFF9C27B0)],
+                      colors: [_kAccent, Color(0xFF0B6E7A)],
                     ),
                     borderRadius: BorderRadius.circular(10),
                   ),
