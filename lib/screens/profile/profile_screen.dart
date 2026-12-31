@@ -881,24 +881,27 @@ class _ProBannerTileState extends State<_ProBannerTile> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
-          color: _kAccent.withOpacity(0.08),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: _kAccent.withOpacity(0.25)),
+          color: context.semantic.premium.withOpacity(0.08),
+          borderRadius: AppRadius.mdAll,
+          border: Border.all(
+              color: context.semantic.premium.withOpacity(0.25)),
         ),
         child: Row(children: [
           const Text('⭐', style: TextStyle(fontSize: 22)),
           const SizedBox(width: 10),
-          const Expanded(child: Column(
+          Expanded(child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text('Upgrade to Pro',
                   style: TextStyle(fontWeight: FontWeight.w700,
-                      fontSize: 14, color: _kAccent)),
+                      fontSize: 14, color: context.semantic.premiumText)),
               Text('Unlock AI Lecturer, unlimited AI & more',
-                  style: TextStyle(fontSize: 11, color: Colors.grey)),
+                  style: TextStyle(fontSize: 12,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant)),
             ],
           )),
-          const Icon(Icons.chevron_right_rounded, color: _kAccent, size: 20),
+          Icon(Icons.chevron_right_rounded,
+              color: context.semantic.premiumText, size: 20),
         ]),
       ),
     );

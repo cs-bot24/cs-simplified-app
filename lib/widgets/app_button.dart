@@ -13,7 +13,7 @@ class AppButton extends StatelessWidget {
   final IconData? icon;
   final Color? color;
 
-  /// Defaults to [AppSizes.buttonHeight].
+  /// Minimum height. Defaults to [AppSizes.buttonHeight] (52).
   final double? height;
 
   const AppButton({super.key, required this.label, this.onTap,
@@ -24,8 +24,12 @@ class AppButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = color ?? Theme.of(context).colorScheme.primary;
     final shape = RoundedRectangleBorder(borderRadius: AppRadius.mdAll);
+    // [height] is a MINIMUM: the button grows when a larger Android font size
+    // needs more room (the label wraps), and never gets smaller than this.
+    final minH = height ?? AppSizes.buttonHeight;
+    const pad = EdgeInsets.symmetric(horizontal: 16, vertical: 10);
     return SizedBox(
-      width: double.infinity, height: height ?? AppSizes.buttonHeight,
+      width: double.infinity,
       child: outlined
           ? OutlinedButton.icon(
               onPressed: loading ? null : onTap,
@@ -39,6 +43,8 @@ class AppButton extends StatelessWidget {
               style: OutlinedButton.styleFrom(
                 foregroundColor: c, side: BorderSide(color: c),
                 shape: shape,
+                minimumSize: Size(0, minH),
+                padding: pad,
               ),
             )
           : ElevatedButton.icon(
@@ -55,6 +61,8 @@ class AppButton extends StatelessWidget {
               style: ElevatedButton.styleFrom(
                 backgroundColor: c, elevation: 0,
                 shape: shape,
+                minimumSize: Size(0, minH),
+                padding: pad,
               ),
             ),
     );

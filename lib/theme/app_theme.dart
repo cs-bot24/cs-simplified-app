@@ -44,7 +44,7 @@ class AppTheme {
 
   // ── Light theme ─────────────────────────────────────────────────────────────
   static ThemeData light() {
-    return ThemeData(
+    final base = ThemeData(
       useMaterial3: true,
       brightness: Brightness.light,
       colorScheme: ColorScheme.fromSeed(
@@ -137,11 +137,15 @@ class AppTheme {
       ),
       fontFamily: 'Roboto',
     );
+    return _withComponents(base,
+        surface: Colors.white,
+        chipSelected: accent,
+        outline: Colors.grey.shade300);
   }
 
   // ── Dark theme ──────────────────────────────────────────────────────────────
   static ThemeData dark() {
-    return ThemeData(
+    final base = ThemeData(
       useMaterial3: true,
       brightness: Brightness.dark,
       colorScheme: ColorScheme.fromSeed(
@@ -233,6 +237,67 @@ class AppTheme {
         ),
       ),
       fontFamily: 'Roboto',
+    );
+    return _withComponents(base,
+        surface: AppColors.darkSurface,
+        chipSelected: AppColors.darkSelected,
+        outline: AppColors.darkSurfaceHigh);
+  }
+
+  // ── Shared component themes (same for light and dark) ───────────────────────
+  // Dialogs, bottom sheets, snack bars, chips and list tiles. Colours come
+  // from the colour scheme / the per-theme surfaces above, so both themes get
+  // the same shapes, text sizes and spacing.
+  static ThemeData _withComponents(
+    ThemeData base, {
+    required Color surface,
+    required Color chipSelected,
+    required Color outline,
+  }) {
+    final scheme = base.colorScheme;
+    return base.copyWith(
+      dialogTheme: DialogThemeData(
+        backgroundColor: surface,
+        surfaceTintColor: Colors.transparent,
+        elevation: 6,
+        shape: RoundedRectangleBorder(borderRadius: AppRadius.lgAll),
+        titleTextStyle: TextStyle(
+            fontSize: 18, fontWeight: FontWeight.w700, color: scheme.onSurface),
+        contentTextStyle: TextStyle(
+            fontSize: 14, height: 1.4, color: scheme.onSurfaceVariant),
+      ),
+      bottomSheetTheme: BottomSheetThemeData(
+        backgroundColor: surface,
+        modalBackgroundColor: surface,
+        surfaceTintColor: Colors.transparent,
+        clipBehavior: Clip.antiAlias,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(
+              top: Radius.circular(AppRadius.lg + 4)),
+        ),
+      ),
+      snackBarTheme: SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: AppRadius.mdAll),
+        contentTextStyle: TextStyle(fontSize: 14, color: scheme.onInverseSurface),
+        actionTextColor: scheme.inversePrimary,
+      ),
+      chipTheme: ChipThemeData(
+        shape: RoundedRectangleBorder(
+          borderRadius: AppRadius.pillAll,
+          side: BorderSide(color: outline),
+        ),
+        side: BorderSide(color: outline),
+        selectedColor: chipSelected,
+        checkmarkColor: scheme.primary,
+        labelStyle: TextStyle(fontSize: 13, color: scheme.onSurface),
+        secondaryLabelStyle: TextStyle(fontSize: 13, color: scheme.onSurface),
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+      ),
+      listTileTheme: const ListTileThemeData(
+        contentPadding: EdgeInsets.symmetric(horizontal: 16),
+        minVerticalPadding: 6,
+      ),
     );
   }
 }
