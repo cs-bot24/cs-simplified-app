@@ -540,6 +540,25 @@ class _HomeTabState extends State<_HomeTab> with WidgetsBindingObserver {
                     MaterialPageRoute(builder: (_) => const StudyGroupsScreen()))
                 .then((_) => _loadGroupUnread())),
       ),
+      HomeToolData(
+        icon: Icons.bookmark_outline_rounded,
+        title: 'Saved Materials',
+        description: 'Your bookmarked materials',
+        onTap: () {
+          final shell = context.findAncestorStateOfType<_HomeScreenState>();
+          shell?.setState(() => shell._index = 2);
+        },
+      ),
+      HomeToolData(
+        icon: Icons.add_comment_outlined,
+        title: 'Request Material',
+        description: 'Ask for a past question or note',
+        onTap: () => requireInternet(context,
+            featureName: 'Request Material',
+            onProceed: () => Navigator.push(context,
+                MaterialPageRoute(
+                    builder: (_) => const RequestMaterialScreen()))),
+      ),
     ];
 
     Widget section(String title, Widget child,
