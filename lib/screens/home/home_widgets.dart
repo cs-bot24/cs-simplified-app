@@ -247,7 +247,18 @@ class HomeToolsGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final perRow = singleRow ? tools.length : 2;
+    return LayoutBuilder(builder: (context, c) {
+      // Wide screens: up to 4 cards per row, but never cards narrower than
+      // ~170 wide. Phones: two columns.
+      final byWidth = (c.maxWidth / 190).floor().clamp(2, 4).toInt();
+      final perRow = singleRow
+          ? (byWidth < tools.length ? byWidth : tools.length)
+          : 2;
+      return _buildRows(perRow);
+    });
+  }
+
+  Widget _buildRows(int perRow) {
     final rows = <Widget>[];
     for (var i = 0; i < tools.length; i += perRow) {
       final slice = tools.sublist(i, (i + perRow).clamp(0, tools.length));

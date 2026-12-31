@@ -540,25 +540,6 @@ class _HomeTabState extends State<_HomeTab> with WidgetsBindingObserver {
                     MaterialPageRoute(builder: (_) => const StudyGroupsScreen()))
                 .then((_) => _loadGroupUnread())),
       ),
-      HomeToolData(
-        icon: Icons.bookmark_outline_rounded,
-        title: 'Saved Materials',
-        description: 'Your bookmarked materials',
-        onTap: () {
-          final shell = context.findAncestorStateOfType<_HomeScreenState>();
-          shell?.setState(() => shell._index = 2);
-        },
-      ),
-      HomeToolData(
-        icon: Icons.add_comment_outlined,
-        title: 'Request Material',
-        description: 'Ask for a past question or note',
-        onTap: () => requireInternet(context,
-            featureName: 'Request Material',
-            onProceed: () => Navigator.push(context,
-                MaterialPageRoute(
-                    builder: (_) => const RequestMaterialScreen()))),
-      ),
     ];
 
     Widget section(String title, Widget child,
@@ -652,7 +633,29 @@ class _HomeTabState extends State<_HomeTab> with WidgetsBindingObserver {
 
             // D. Study tools
             section('Study Tools',
-                HomeToolsGrid(tools: tools, singleRow: isDesktop)),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    HomeToolsGrid(tools: tools, singleRow: isDesktop),
+                    const SizedBox(height: AppSpacing.sm),
+                    // Secondary action. Saved materials live in the Saved tab.
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: TextButton.icon(
+                        icon: const Icon(Icons.add_comment_outlined,
+                            size: AppSizes.iconMd - 2),
+                        label: const Text("Can't find a material? Request it"),
+                        onPressed: () => requireInternet(context,
+                            featureName: 'Request Material',
+                            onProceed: () => Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                    builder: (_) =>
+                                        const RequestMaterialScreen()))),
+                      ),
+                    ),
+                  ],
+                )),
 
             // E. Browse academic materials
             SliverToBoxAdapter(
@@ -916,7 +919,8 @@ class _ErrorBanner extends StatelessWidget {
 // Study Reminders Card — Home screen visibility for today's study sessions
 // ══════════════════════════════════════════════════════════════════════════════
 
-const _kPlannerAccent = Color(0xFF6C63FF);
+// Study Planner identity: teal (the purple is reserved for Premium).
+const _kPlannerAccent = Color(0xFF0E9F8E);
 
 class _StudyRemindersCard extends StatefulWidget {
   const _StudyRemindersCard();
